@@ -50,6 +50,10 @@
 #   ressalva     aviso curto sobre o que o número conta, exibido junto do valor
 #   quebra       mudança de método na série: { ano = <primeiro ano do trecho novo>, trecho = "<o que ele é>",
 #                motivo = "<por que não se compara com o anterior>" }; a variação só compara anos do mesmo trecho
+#   fonte_ano    ano com dado de outra fonte no meio da série (ex.: a contagem do Censo entre estimativas):
+#                { ano = <ano>, rotulo = "<nome curto da fonte>", nota = "<o que é o dado desse ano>" }; nos gráficos de
+#                linha o ponto fica à parte, em outro tom, e o ano não se compara com nenhum outro (fora do índice e das
+#                variações)
 #   leitura = "magnitude"  contagem ou participação que não se compara com as referências como uma taxa (ex.: rotas do
 #                estado × rotas da região; participação do estado × Brasil = 100%): sem desempenho nem placar, como os totais
 #   sem_parte_al motivo para não calcular a parcela dos estados só em parte na Amazônia Legal (o painel e o relatório
@@ -69,7 +73,8 @@
 id = "IND-001"
 rotulo = "População total"
 icone = "👥"
-quebra = { ano = 2022, trecho = "estimativas a partir do Censo 2022", motivo = "estimativas a partir do Censo 2022, não comparáveis às anteriores, do Censo 2010" }
+quebra = { ano = 2024, trecho = "estimativas a partir do Censo 2022", motivo = "estimativas a partir do Censo 2022, não comparáveis às anteriores, do Censo 2010" }
+fonte_ano = { ano = 2022, rotulo = "Censo 2022", nota = "a população recenseada pelo Censo Demográfico 2022, fonte diferente das estimativas anuais do IBGE usadas nos demais anos" }
 
 [[indicador]]
 id = "IND-068"

@@ -1585,8 +1585,9 @@ def _ficha(t: Territorio, ln) -> Flowable:
     serie_ok = s[s.tid == principal].valor.notna().sum() > 1
     if "evolucao" in sec and serie_ok:
         linhas = []
+        fora = ik.year_source[0] if ik.year_source else None  # ano de outra fonte (ex.: Censo 2022): fica de fora
         for nome, tid, cor, grossa, trac in quem:
-            sx = s[s.tid == tid]
+            sx = s[(s.tid == tid) & (s.ano != fora)]
             if sx.valor.notna().any():
                 linhas.append({"anos": list(sx.ano), "vals": list(sx.valor), "cor": cor, "grossa": grossa,
                                "tracejada": trac})

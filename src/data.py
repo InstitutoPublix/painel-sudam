@@ -38,10 +38,17 @@ DENS_ID = "IND-002"  # densidade demográfica: nos anos de Censo (sem estimativa
 # config/indicadores.toml (ano em que começa o trecho novo, o que ele é e por que não se compara com o anterior) e são
 # carregadas com as bases (ver load); por indicador: (ano, trecho, motivo).
 QUEBRAS: dict[str, tuple[int, str, str]] = {}
+# Ano de outra fonte no meio da série (`fonte_ano`; ex.: a contagem do Censo 2022 entre estimativas anuais): não se
+# compara com nenhum outro ano. Por indicador: (ano, rótulo, nota).
+OUTRA_FONTE: dict[str, tuple[int, str, str]] = {}
 
 
 def inicio_comparavel(ind: str, ano: int) -> int | None:
-    """Primeiro ano que se compara com `ano` na série do indicador (None: a série inteira se compara)."""
+    """Primeiro ano que se compara com `ano` na série do indicador (None: a série inteira se compara). O ano de outra
+    fonte só se compara com ele mesmo."""
+    f = OUTRA_FONTE.get(ind)
+    if f and ano == f[0]:
+        return ano
     q = QUEBRAS.get(ind)
     return q[0] if q and ano >= q[0] else None
 
@@ -50,7 +57,11 @@ def trecho_quebra(ind: str) -> str:
     return QUEBRAS.get(ind, (None, "", ""))[1]
 
 
-def motivo_quebra(ind: str) -> str:
+def motivo_quebra(ind: str, ano: int | None = None) -> str:
+    """Por que não há variação: a quebra de método ou, no ano de outra fonte, o que é o dado desse ano."""
+    f = OUTRA_FONTE.get(ind)
+    if f and ano == f[0]:
+        return f"{f[2]}, não comparável aos demais anos"
     return QUEBRAS.get(ind, (None, "", ""))[2]
 
 
@@ -89,6 +100,7 @@ class Indicator:
     #                          `leitura = "magnitude"` (rotas, participação no total do país), que não se comparam
     #                          com as referências como uma taxa
     sparse: bool = False     # a fonte só lista quem tem registro (`vazio_zero`): a maioria dos municípios vale zero
+    year_source: tuple = ()  # (ano, rótulo, nota) do ano de outra fonte no meio da série (`fonte_ano`; ex.: Censo 2022)
 
     def ano(self, y) -> str:
         """Ano como exibido: o número, ou o rótulo do ano parcial ("set./2026")."""
@@ -187,7 +199,8 @@ def make_indicator(f: dict) -> Indicator:
                      d["log"], d["polarity"], f["axis"], d["icon"], f.get("aggregationApplied", ""),
                      tuple(sorted((int(a), t) for a, t in d.get("yearLabels", {}).items())),
                      d.get("noChange", ""), d.get("caveat", ""), bool(d.get("magnitude", d["additive"])),
-                     bool(d.get("sparse", False)))
+                     bool(d.get("sparse", False)),
+                     (int(ys["ano"]), ys["rotulo"], ys["nota"]) if (ys := d.get("yearSource")) else ())
 
 
 # --------------------------------------------------------------------------- #
@@ -238,6 +251,9 @@ def load() -> dict:
     QUEBRAS.clear()
     QUEBRAS.update({k: (int(q["ano"]), q.get("trecho", ""), q.get("motivo", ""))
                     for k, f in D["meta"].items() if (q := f["display"].get("break"))})
+    OUTRA_FONTE.clear()
+    OUTRA_FONTE.update({k: (int(y["ano"]), y["rotulo"], y["nota"])
+                        for k, f in D["meta"].items() if (y := f["display"].get("yearSource"))})
     return {**D, "registry": {k: make_indicator(f) for k, f in D["meta"].items()}}
 
 

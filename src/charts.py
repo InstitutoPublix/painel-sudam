@@ -700,6 +700,15 @@ def _ralear(rot: list[str], n_series: int) -> list[str]:
     return rot
 
 
+def _clarear(cor: str, f: float) -> str:
+    """Mistura a cor (#RRGGBB) com branco na fração f: o mesmo matiz, em tom mais claro."""
+    c = cor.lstrip("#")
+    if len(c) != 6:
+        return cor
+    r, g, b = (int(c[i:i + 2], 16) for i in (0, 2, 4))
+    return "#{:02X}{:02X}{:02X}".format(*(round(v + (255 - v) * f) for v in (r, g, b)))
+
+
 def lines(sr: pd.DataFrame, ind: Indicator, mode: str = "valor", log: bool = False, height: int = 430,
           cores: dict[str, str] | None = None, tracejado: tuple = (), grossas: tuple = (),
           rotulos: bool = False, ref: pd.Series | None = None) -> go.Figure:
@@ -715,8 +724,14 @@ def lines(sr: pd.DataFrame, ind: Indicator, mode: str = "valor", log: bool = Fal
     un = "% a.a." if ind.delta == "pct" else f"{ind.delta_unit} ao ano"
     cmap = _colors(list(t.drop_duplicates("label")[["label", "nivel"]].itertuples(index=False, name=None)))
     cmap.update({k: v for k, v in (cores or {}).items() if k in cmap})
+    # ano de outra fonte no meio da série (ex.: Censo 2022 entre estimativas): o ponto sai da linha e é desenhado à
+    # parte, em tom mais claro e com outro marcador; a linha atravessa o ano pontilhada, como um ano sem dado
+    fonte = ind.year_source if mode != "var" else ()
+    avulsos = t[t.ano == fonte[0]] if fonte else t.iloc[:0]
+    if fonte:
+        t = t[t.ano != fonte[0]]
     # só 2 anos com dado: o eixo mostra apenas eles e a linha é contínua (nada pontilhado sugerindo anos intermediários)
-    dois_anos = mode != "var" and t.ano.nunique() == 2
+    dois_anos = mode != "var" and t.ano.nunique() == 2 and avulsos.empty
     for lab, g in t.groupby("label", sort=False):
         if mode == "var":
             extra_b = {}
@@ -764,6 +779,18 @@ def lines(sr: pd.DataFrame, ind: Indicator, mode: str = "valor", log: bool = Fal
             fig.add_trace(go.Scatter(
                 x=[a0, a1], y=[y0, y1], mode="lines", showlegend=False, legendgroup=lab, hoverinfo="skip",
                 line=dict(color=cmap[lab], width=max(largura - 1, 1.6), dash="dot"), opacity=.55))
+    for n, (lab, g) in enumerate(avulsos.groupby("label", sort=False)):
+        hv = g.valor.map(ind.fmt) if mode == "valor" else g.y.map(lambda v: fmt.num(v, 1))
+        tom = _clarear(cmap.get(lab, ACCENT), .45)
+        fig.add_trace(go.Scatter(
+            x=g.ano, y=g.y, mode="markers+text" if rotulos else "markers", name=f"{fonte[1]} (outra fonte)",
+            legendgroup="outra_fonte", showlegend=n == 0,
+            marker=dict(symbol="diamond", size=11, color=tom, line=dict(width=1.5, color=cmap.get(lab, ACCENT))),
+            text=list(hv) if rotulos else None, textposition="bottom center", cliponaxis=False,
+            textfont=dict(size=10, color=cmap.get(lab, ACCENT)),
+            customdata=list(hv), hovertemplate=f"{lab} · {fonte[1]}<br>%{{x}}: <b>%{{customdata}}</b><extra></extra>"))
+    if not avulsos.empty:
+        t = pd.concat([t, avulsos])  # o eixo de valores cobre também o ponto à parte
     fig.update_layout(height=height, hovermode="x unified" if mode != "var" else "closest",
                       barmode="group", legend=dict(orientation="h", y=-0.15, title_text="Território:"),
                       yaxis_title={"valor": ind.unit, "indice": "Índice (base 100)",

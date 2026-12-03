@@ -580,7 +580,7 @@ def trecho_comparavel(sr: pd.DataFrame, ind: str = IND) -> tuple[pd.DataFrame, s
         return sr, ""
     sc = sr[sr.ano >= ini]
     anos_c = sc.dropna(subset=["valor"]).ano
-    return sc, (f"⚠ Quebra de método em {ini}: {data.motivo_quebra(ind)}. "
+    return sc, (f"⚠ Quebra de método em {ini}: {data.motivo_quebra(ind, ini)}. "
                 + ("Por isso, não há índice nem variação para este indicador." if anos_c.nunique() < 2 else
                    f"O valor mostra a série inteira; o índice e as variações usam só {int(anos_c.min())} em diante."))
 
@@ -655,7 +655,7 @@ with T["Visão Geral"]:
         if y0 == YEAR or base_nula or I.no_change:  # nada antes do ano exibido, base ~zero ou série que não se compara
             c[3].markdown(theme.kpi("Variação no período", "—", f"não comparável: {I.no_change}" if I.no_change
                                     else aviso_base(y0) if base_nula
-                                    else data.motivo_quebra(IND) if ini_cmp else "sem ano anterior para comparar", "Δ"),
+                                    else data.motivo_quebra(IND, YEAR) if ini_cmp else "sem ano anterior para comparar", "Δ"),
                           unsafe_allow_html=True)
         else:
             sub_var = f"Amazônia Legal, de {y0} a {YEAR}" if y0 else "Amazônia Legal"
@@ -892,8 +892,14 @@ with T["Visão Geral"]:
                                                                                    theme.BROWN, "#8E9A93"])}},
                                       tracejado=("Brasil",), grossas=("Amazônia Legal", "Brasil")), "ov_line")
                     anos_com = set(sr_v.dropna(subset=["valor"]).ano.astype(int))
+                    fonte = I.year_source if valor_vg and I.year_source and I.year_source[0] in anos_com else ()
+                    if fonte:  # o ano de outra fonte fica fora da linha: para ela, é um ano sem dado
+                        anos_com.discard(fonte[0])
                     if aviso_lacunas(anos_com):
                         st.caption(aviso_lacunas(anos_com))
+                    if fonte:
+                        st.caption(f"◆ Em {fonte[0]}, o ponto em tom mais claro é {fonte[2]}. Por ser de outra fonte, "
+                                   "fica fora da linha e não entra no índice nem nas variações.")
                     if aviso_q:
                         st.caption(aviso_q)
                     if valor_vg:
@@ -1029,7 +1035,8 @@ with T["Visão Geral"]:
                              else f'<span title="{aviso_base(int(pri.ano))}">— valor de {int(pri.ano)} quase nulo</span>'
                              if base_nula else "" if fmt.isna(dv)  # sem variação (ex.: base zero)
                              else f"{arrow(dv, ik)} desde {int(pri.ano)}")
-                    nota = (data.motivo_quebra(k)[:1].upper() + data.motivo_quebra(k)[1:] if n_anos == 1 and quebra
+                    nota = (data.motivo_quebra(k, int(ult.ano))[:1].upper() + data.motivo_quebra(k, int(ult.ano))[1:]
+                            if n_anos == 1 and quebra
                             else f"Único ano com dado: {int(ult.ano)}" if n_anos == 1
                             else f"Dois anos com dado: {int(pri.ano)} e {int(ult.ano)}" if n_anos == 2 else "")
                     col.markdown(theme.mini(ik.label, ik.fmt(ult.valor), f"{ik.ano(ult.ano)} · {ik.unit}", delta,
@@ -1270,7 +1277,7 @@ with T["Perfil do Território"]:
                     sub = f"{rk}{ref} · {arrow(change(v, v0, ik), ik)} desde {yr0}"
                 elif yr0:  # sem ponto anterior: a base inteira tem um ano só, ou só este território
                     sub = f"{rk}{ref} · " + ("único ano com dado na base" if len(data.years_with_data(D, k)) == 1
-                                             else data.motivo_quebra(k) if data.inicio_comparavel(k, ano)
+                                             else data.motivo_quebra(k, ano) if data.inicio_comparavel(k, ano)
                                              else "sem ano anterior para comparar")
                 else:
                     sub = ref

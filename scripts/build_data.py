@@ -208,6 +208,9 @@ def display_spec(item: dict, ficha: dict, rule: str) -> dict:
         # quebra de método: a variação só compara anos do mesmo trecho (ano em que o trecho novo começa e o motivo)
         **({"break": {"ano": int(item["quebra"]["ano"]), "trecho": item["quebra"].get("trecho", ""),
                       "motivo": item["quebra"]["motivo"]}} if item.get("quebra") else {}),
+        # ano de outra fonte no meio da série (ex.: Censo 2022 entre estimativas): ponto à parte e sem comparação
+        **({"yearSource": {"ano": int(item["fonte_ano"]["ano"]), "rotulo": item["fonte_ano"]["rotulo"],
+                           "nota": item["fonte_ano"]["nota"]}} if item.get("fonte_ano") else {}),
     }
 
 
