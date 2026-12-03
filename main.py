@@ -564,6 +564,21 @@ def aviso_lacunas(anos: set) -> str:
     return "Trecho pontilhado: sem dado em " + junta_nomes([str(a) for a in falt]) + "." if falt else ""
 
 
+def notas_linha(anos: set, valor: bool, ind: str = IND) -> list[str]:
+    """Notas sob um gráfico de linhas: os anos sem dado (trecho pontilhado) e, no modo valor, o ano de outra fonte
+    (ex.: Censo 2022 entre estimativas), que o gráfico desenha à parte, fora da linha (ver charts.lines)."""
+    anos = set(anos)
+    f = REG[ind].year_source
+    fonte = f if valor and f and f[0] in anos else ()
+    if fonte:  # fora da linha: para ela, é um ano sem dado
+        anos.discard(fonte[0])
+    notas = [aviso_lacunas(anos)]
+    if fonte:
+        notas.append(f"◆ Em {fonte[0]}, o ponto em tom mais claro é {fonte[2]}. Por ser de outra fonte, fica fora da "
+                     "linha e não entra no índice nem nas variações.")
+    return [n for n in notas if n]
+
+
 def sem_evolucao(ind: str = IND) -> bool:
     """Quebra de método sem dois anos comparáveis (ex.: favelas, só 2022): não há índice nem variação para mostrar."""
     anos = [int(a) for a in data.years_with_data(D, ind)]
@@ -891,15 +906,8 @@ with T["Visão Geral"]:
                                              **{n: c for n, c in zip(regs.label, [theme.ORANGE, theme.BLUE, "#D49A12",
                                                                                    theme.BROWN, "#8E9A93"])}},
                                       tracejado=("Brasil",), grossas=("Amazônia Legal", "Brasil")), "ov_line")
-                    anos_com = set(sr_v.dropna(subset=["valor"]).ano.astype(int))
-                    fonte = I.year_source if valor_vg and I.year_source and I.year_source[0] in anos_com else ()
-                    if fonte:  # o ano de outra fonte fica fora da linha: para ela, é um ano sem dado
-                        anos_com.discard(fonte[0])
-                    if aviso_lacunas(anos_com):
-                        st.caption(aviso_lacunas(anos_com))
-                    if fonte:
-                        st.caption(f"◆ Em {fonte[0]}, o ponto em tom mais claro é {fonte[2]}. Por ser de outra fonte, "
-                                   "fica fora da linha e não entra no índice nem nas variações.")
+                    for nota in notas_linha(set(sr_v.dropna(subset=["valor"]).ano.astype(int)), valor_vg):
+                        st.caption(nota)
                     if aviso_q:
                         st.caption(aviso_q)
                     if valor_vg:
@@ -1381,9 +1389,8 @@ with T["Perfil do Território"]:
                 plot(charts.lines(sr_idx if med.startswith("Índice") else sr, I, "indice" if med.startswith("Índice")
                                   else "valor", height=430 if rot_tr else 400,
                                   rotulos=rot_tr), "tr_line")
-                anos_tr = set(sr.dropna(subset=["valor"]).ano.astype(int))
-                if aviso_lacunas(anos_tr):
-                    st.caption(aviso_lacunas(anos_tr))
+                for nota in notas_linha(set(sr.dropna(subset=["valor"]).ano.astype(int)), not med.startswith("Índice")):
+                    st.caption(nota)
                 if aviso_q:
                     st.caption(aviso_q)
                 tr_p = charts.transform(sr_idx, "indice", I).dropna(subset=["y"]).sort_values("ano")
@@ -2377,9 +2384,8 @@ with T["Comparações"]:
                           and ult_ff.max() > 20 * ult_ff.min())  # tamanhos muito diferentes: escala logarítmica
             plot(charts.lines(sr_ff if valor_ff else sr_ffi, I, "valor" if valor_ff else "indice", log=log_ff, height=360 if rot_ff else 330,
                               rotulos=rot_ff), "ff_line")
-            anos_ff = set(sr_ff.dropna(subset=["valor"]).ano.astype(int))
-            if aviso_lacunas(anos_ff):
-                st.caption(aviso_lacunas(anos_ff))
+            for nota in notas_linha(set(sr_ff.dropna(subset=["valor"]).ano.astype(int)), valor_ff):
+                st.caption(nota)
             if aviso_q:
                 st.caption(aviso_q)
             if valor_ff:
