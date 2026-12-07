@@ -556,6 +556,49 @@ def junta_nomes(nomes: list[str]) -> str:
     return nomes[0] if len(nomes) == 1 else ", ".join(nomes[:-1]) + " e " + nomes[-1] if nomes else ""
 
 
+def faixas_anos(anos, ik: data.Indicator) -> str:
+    """Anos em faixas contínuas: '2015 a 2021 e 2024 a 2026' (ano parcial com o seu rótulo, ex.: 'set./2026')."""
+    ys = sorted({int(a) for a in anos})
+    faixas, ini = [], 0
+    for k in range(1, len(ys) + 1):
+        if k == len(ys) or ys[k] != ys[k - 1] + 1:
+            faixas.append(ik.ano(ys[ini]) if k - ini == 1 else f"{ik.ano(ys[ini])} a {ik.ano(ys[k - 1])}")
+            ini = k
+    return junta_nomes(faixas) or "—"
+
+
+URL_RE = re.compile(r"(?:https?|ftp)://[^\s;|()]+[^\s;|().,]")
+
+
+def _rotulo_link(u: str) -> str:
+    """Nome curto de um link: o endereço sem 'https://' e 'www.' e, se for longo, o site e o fim do caminho."""
+    s = re.sub(r"^\w+://(www\.)?", "", u).rstrip("/")
+    if len(s) <= 40:
+        return s
+    site, _, resto = s.partition("/")
+    fim = resto.rsplit("/", 1)[-1].split("?")[0]
+    return f"{site}/…/{fim[:24]}" if fim else site
+
+
+def fonte_md(fonte: str, tabela: str, link: str) -> str:
+    """A linha 'Fonte' da ficha, em markdown, com os links clicáveis. Um link: o nome da tabela é o link (como sempre
+    foi). Vários links, um por tabela e na mesma ordem (ex.: "Tabela 6579; Tabela 4709"): cada tabela vira o seu link.
+    Nos demais casos (links com comentários, ordem diferente da das tabelas), as tabelas vão como texto e cada link
+    aparece com um nome curto, mantendo os comentários da planilha."""
+    urls = URL_RE.findall(link or "")
+    extra = re.sub(r"[\s;,|]+", "", URL_RE.sub("", link or ""))  # texto além dos links e separadores
+    tabelas = [t.strip() for t in (tabela or "").split(";") if t.strip()]
+    if not urls:
+        return f"{fonte} ({tabela})" if tabela and tabela != "—" else fonte
+    if not extra and len(urls) == 1:
+        return f"{fonte} ([{tabela or _rotulo_link(urls[0])}]({urls[0]}))"
+    if not extra and len(tabelas) == len(urls):
+        return f"{fonte} (" + "; ".join(f"[{t}]({u})" for t, u in zip(tabelas, urls)) + ")"
+    texto = re.sub(r"\s*\n\s*", "; ", (link or "").strip())
+    texto = URL_RE.sub(lambda r: f"[{_rotulo_link(r.group(0))}]({r.group(0)})", texto)
+    return f"{fonte} ({tabela}: {texto})" if tabela and tabela != "—" else f"{fonte} ({texto})"
+
+
 def aviso_lacunas(anos: set) -> str:
     """Nota sob o gráfico de linhas: com só 2 anos com dado, o eixo mostra apenas eles; com mais, explica o pontilhado."""
     if len(anos) == 2:
@@ -2960,9 +3003,10 @@ with T["Sobre o Painel"]:
                                 "categorias na planilha).")
                 st.markdown(
                     f"- **Dimensão:** {m['axis']}\n- **Tema:** {m['theme']} · {m['subtheme']}\n"
-                    f"- **Fonte:** {m['source']} ([{m['table']}]({m['link']}))\n"
+                    f"- **Fonte:** {fonte_md(m['source'], m.get('table', ''), m.get('link', ''))}\n"
                     + (f"- **Fórmula:** {m['formula']}\n" if m.get("formula") else "") +
-                    f"- **Periodicidade / série:** {m['periodicity']} · {m['series']}\n"
+                    f"- **Periodicidade / série na fonte:** {m['periodicity']} · {m['series']}\n"
+                    f"- **Anos no painel:** {faixas_anos(m.get('years', []), ik)}\n"
                     f"- **Unidade:** {m['unit']} · **Polaridade:** {m['polarity']}\n"
                     f"- **Regra de agregação (ficha):** {m['aggregation']} · **Menor unidade:** {m['minTerritory']}\n"
                     f"- **Amazônia Legal no painel:** {m.get('aggregationApplied', '—')}"
