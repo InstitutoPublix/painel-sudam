@@ -45,7 +45,15 @@ def al_por_estados(ind: str | None = None) -> bool:
     """O total da Amazônia Legal do indicador é a soma dos estados dela (o Maranhão entra inteiro), em vez da soma dos
     municípios: acontece quando o dado municipal é parcial (ex.: migração internacional)."""
     i = ind or globals().get("IND")
-    return bool(i) and i in D["registry"] and D["registry"][i].agg_note.startswith("Soma dos estados")
+    nota = D["registry"][i].agg_note if i and i in D["registry"] else ""
+    # soma ou média ponderada dos estados; sem "entra inteiro", a fonte já mede só a parte do estado na região (PRODES)
+    return nota.startswith(("Soma dos estados", "Média dos estados")) and "entra inteiro" in nota
+
+
+def al_media_estados() -> bool:
+    """O valor da Amazônia Legal é a média ponderada dos estados dela (taxa que só existe por estado)."""
+    i = globals().get("IND")
+    return bool(i) and i in D["registry"] and D["registry"][i].agg_note.startswith("Média dos estados")
 
 
 def al_metodo() -> str:
@@ -63,7 +71,8 @@ def nota_parcial(modo: str = "inteiro") -> str:
     if not PARCIAL:
         return ""
     if al_por_estados():  # o total é a soma dos 9 estados, com o Maranhão inteiro
-        return "; ".join(f"{NOME_UF[u]}: valor do estado inteiro, que também entra inteiro no total da Amazônia Legal"
+        onde = "no cálculo" if al_media_estados() else "no total"
+        return "; ".join(f"{NOME_UF[u]}: valor do estado inteiro, que também entra inteiro {onde} da Amazônia Legal"
                          for u in PARCIAL) + "."
     if al_metodo() == "recorte_brasil":
         return "; ".join(f"{NOME_UF[u]}: valor do estado inteiro; o total da Amazônia Legal vem das rotas com as duas "
@@ -92,7 +101,8 @@ def nota_al() -> str:
         return ("Amazônia Legal: sem valor agregado para este indicador. Nos recortes estaduais, "
                 + "; ".join(f"{NOME_UF[u]} usa o valor do estado inteiro" for u in PARCIAL) + ".")
     if al_por_estados():
-        return "Amazônia Legal: soma dos 9 estados. " + "; ".join(f"{NOME_UF[u]} entra inteiro" for u in PARCIAL) + "."
+        conta = "média dos 9 estados, ponderada" if al_media_estados() else "soma dos 9 estados"
+        return f"Amazônia Legal: {conta}. " + "; ".join(f"{NOME_UF[u]} entra inteiro" for u in PARCIAL) + "."
     if al_metodo() == "recorte_brasil":
         return "Amazônia Legal: rotas com as duas pontas na região (valor do Recorte Brasil), não a soma dos estados."
     if al_metodo() == "com_sem_municipio":
@@ -1390,7 +1400,8 @@ with T["Perfil do Território"]:
                     st.caption(nota_al())  # a coluna "Amazônia Legal" soma só os municípios da região
                 if plvl == "Estado" and uf_t in PARCIAL:
                     st.caption("◐ " + nota_parcial("parcela" if PARTE else "inteiro")
-                               + (" A participação e as comparações usam só essa parte."
+                               + ("" if al_por_estados()  # Amazônia Legal pelos estados: o estado entra inteiro em tudo
+                                  else " A participação e as comparações usam só essa parte."
                                   if PARTE else
                                   " Na participação dos totais, o estado entra só com a parte que está na Amazônia Legal; "
                                   "nas taxas e médias, a comparação usa o estado inteiro."))

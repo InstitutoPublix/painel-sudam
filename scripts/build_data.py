@@ -317,6 +317,21 @@ def interpolated(mun: pd.DataFrame, col: str) -> pd.DataFrame:
     return p.interpolate(axis=1, method="index", limit_direction="both")
 
 
+def media_estados(est: pd.DataFrame, i: str, peso: str, mun: pd.DataFrame) -> pd.Series:
+    """Média de `i` nos estados de `est`, ponderada por ano: pelo indicador `peso` de cada estado (anos sem dado
+    interpolados ou repetidos nas pontas, como no peso dos municípios) ou, com peso "municipios", pelo número de
+    municípios de cada estado. Só nos anos em que todos os estados têm valor; nos demais, NaN."""
+    v = est.pivot(index="ano", columns="uf", values=i).sort_index()
+    if peso == "municipios":
+        n = mun.groupby("uf").cod.nunique().reindex(v.columns)
+        w = pd.DataFrame(np.tile(n.to_numpy(float), (len(v), 1)), index=v.index, columns=v.columns)
+    else:
+        w = est.pivot(index="ano", columns="uf", values=peso).sort_index().interpolate(method="index",
+                                                                                       limit_direction="both")
+    ok = v.notna().all(axis=1) & w.notna().all(axis=1) & (w.sum(axis=1) > 0)
+    return ((v * w).sum(axis=1) / w.sum(axis=1)).where(ok)
+
+
 def years_text(years) -> str:
     ys = sorted(int(y) for y in years)
     runs, start = [], 0
@@ -342,7 +357,7 @@ def amazonia_legal(mun: pd.DataFrame, rules: dict[str, tuple[str, str | None]], 
     out = pd.DataFrame({"ano": years})
     cols: dict[str, pd.Series] = {}  # montadas à parte e unidas no fim (evita fragmentar o DataFrame)
     for i, (rule, peso) in rules.items():
-        if rule in ("publicado", "soma_estados", "taxa_censo", "soma_com_sem_municipio"):  # preenchidas depois (ver main)
+        if rule in ("publicado", "soma_estados", "media_estados", "taxa_censo", "soma_com_sem_municipio"):  # preenchidas depois (ver main)
             cols[i] = pd.Series(np.nan, index=out.index)
             continue
         if rule == "razao_totais":
@@ -473,6 +488,7 @@ def main():
     medias_razoes: dict[str, tuple[str, float]] = {}  # media_razoes: chave -> (fonte de TOTAIS_POR_GRUPO, fator)
     campos_ext: dict[str, tuple[str, str]] = {}  # totais de TOTAIS_EXTERNOS (`numerador_rais`, `peso_sim`...): chave -> (fonte, campo)
     pesos_implicitos: dict[str, tuple[str, str]] = {}  # `peso_implicito`: peso -> (numerador, indicador); peso = numerador ÷ valor
+    pesos_estados: dict[str, str] = {}  # media_estados: chave -> indicador usado como peso de cada estado, ou "municipios"
     for it in items:
         i, ref = it["chave"], it["id"]
         if ref not in lista.index:
@@ -517,8 +533,8 @@ def main():
                     peso = k
                 else:
                     it["numerador"] = k
-        if rule not in ("soma", "soma_estados", "soma_com_sem_municipio", "taxa_censo", "media_ponderada", "media_simples",
-                        "razao_totais", "media_razoes", "publicado"):
+        if rule not in ("soma", "soma_estados", "media_estados", "soma_com_sem_municipio", "taxa_censo", "media_ponderada",
+                        "media_simples", "razao_totais", "media_razoes", "publicado"):
             rep.error(f"{i}: regra de agregação '{ficha['aggregation']}' não reconhecida — defina `agregacao` "
                       "em config/indicadores.toml.")
             continue
@@ -533,6 +549,13 @@ def main():
             rep.error(f"{i}: média ponderada exige `peso` em config/indicadores.toml "
                       f"(a ficha cita: '{ficha['weight']}').")
             continue
+        if rule == "media_estados":
+            pe = it.get("peso_estados")
+            if pe != "municipios" and pe not in chaves:
+                rep.error(f"{i}: media_estados exige `peso_estados` = \"municipios\" ou a chave de um indicador do painel "
+                          f"com valor por estado (a ficha cita: '{ficha['weight']}').")
+                continue
+            pesos_estados[i] = pe
         if rule == "razao_totais":
             if not (it.get("numerador") and peso):
                 rep.error(f"{i}: razao_totais exige `numerador` (chave de outro indicador) e `peso` (o denominador).")
@@ -725,6 +748,21 @@ def main():
             if not cfg_by_key.get(i, {}).get("ausente_zero"):  # padrão: só soma se os 9 estados têm dado no ano
                 s_est = s_est.where(ea.groupby("ano")[i].count() == ea.uf.nunique())
             amz[i] = amz.ano.map(s_est)  # com `ausente_zero`, estado sem valor (sem produção) conta como zero
+        if rule == "media_estados" and i in est:
+            # taxa que só existe por estado: média dos estados da região ponderada pelo denominador (ou pelo que faz as
+            # vezes dele, como a população), só nos anos em que todos têm dado. O Maranhão entra inteiro. Conferência: a
+            # mesma conta com os estados do Norte (todos na Amazônia Legal) deve reproduzir o valor publicado da região
+            amz[i] = amz.ano.map(media_estados(est[est.al], i, pesos_estados[i], mun))
+            pub_n = reg.loc[reg.nome == "Norte"].set_index("ano")[i] if i in reg else pd.Series(dtype=float)
+            fmt = next(f for f in fichas if f["id"] == i)["display"]["format"]
+            dif = desvio_estimativa(media_estados(est[est.regiao == "Norte"], i, pesos_estados[i], mun), pub_n, fmt)
+            if dif is None:
+                rep.warn(f"{i}: média dos estados sem valor publicado da região Norte para conferir.")
+            elif dif[0]:
+                rep.warn(f"{i}: a média dos estados do Norte não reproduz o valor publicado da região ({dif[1]}). "
+                         "Confira `peso_estados`.")
+            else:
+                print(f"  {i}: média dos estados conferida contra a região Norte ({dif[1]}).")
         if rule == "soma_com_sem_municipio" and i in est and i in mun:
             # soma dos municípios da região mais o que as UFs da região registram sem município identificado (total da UF
             # menos a soma dos seus municípios); o Maranhão entra inteiro nessa segunda parcela, como manda a ficha
@@ -765,6 +803,12 @@ def main():
             if rule == "taxa_censo" and i in mu:
                 ano_i = int(mun.loc[mun[i].notna(), "ano"].max())
                 p[i] = p.ano.map({ano_i: taxa_censo(mu.loc[mu.al, "cod"], censo)})
+        # fonte que só mede dentro da Amazônia Legal (`fonte_so_al`, ex.: PRODES): o valor do estado na planilha já é o da
+        # parte dele na região, e vale também como parcela. Continua no nível do estado, porque mapas, rankings e variações
+        # partem dos estados e trocam só o valor pela parcela (um estado sem valor próprio sumiria dessas telas)
+        for i in rules:
+            if cfg_by_key.get(i, {}).get("fonte_so_al") and i in est:
+                p[i] = p.ano.map(est.loc[est.uf == uf].set_index("ano")[i])
         # orientação da SUDAM (Clique): com dado municipal, o Maranhão entra só com os municípios da Amazônia Legal, e a
         # regra é definida por indicador. Por isso a parcela só sai por decisão no config (`sem_parte_al`, com o motivo).
         # Como conferência, a mesma regra aplicada a TODOS os municípios do estado deveria reproduzir o valor publicado
@@ -834,7 +878,13 @@ def main():
         rule, peso = rules[i]
         f["aggregationApplied"] = (
             "Soma dos municípios" if rule == "soma"
+            else "Soma dos estados da Amazônia Legal: a fonte só mede a região, e o Maranhão entra só com a parte dele nela"
+                 if rule == "soma_estados" and cfg_by_key.get(i, {}).get("fonte_so_al")
             else "Soma dos estados da Amazônia Legal (o Maranhão entra inteiro)" if rule == "soma_estados"
+            else "Média dos estados da Amazônia Legal ponderada pelo número de municípios de cada um (o Maranhão entra "
+                 "inteiro)" if rule == "media_estados" and pesos_estados[i] == "municipios"
+            else f"Média dos estados da Amazônia Legal ponderada por {nome_peso(pesos_estados[i])} (o Maranhão entra "
+                 "inteiro)" if rule == "media_estados"
             else "Soma dos municípios da região mais os registros das UFs sem município identificado (o Maranhão entra inteiro "
                  "nessa parcela)" if rule == "soma_com_sem_municipio"
             else f"Razão entre totais: soma de {nome_peso(razoes[i][0])} nos municípios ÷ soma de {nome_peso(peso)}"
@@ -856,7 +906,8 @@ def main():
             f["aggregationApplied"] = ("Soma dos municípios da Amazônia Legal menos as rotas com as duas pontas na região "
                                        "(Recorte Brasil), que a soma conta duas vezes")
             al_de = al_soma_menos  # a Amazônia Legal tem valor próprio, como no al_de
-        if rule not in ("publicado", "soma_estados", "soma_com_sem_municipio", "razao_totais", "media_razoes", "taxa_censo"):
+        if rule not in ("publicado", "soma_estados", "media_estados", "soma_com_sem_municipio", "razao_totais",
+                        "media_razoes", "taxa_censo"):
             # na soma, município sem dado não soma nada (vale zero); na média, fica fora da conta
             f["aggregationApplied"] += (f" · exige cobertura mínima de {minimos[i]:g}% dos municípios" if minimos[i]
                                         else " · municípios sem dado contam como zero" if rule == "soma"

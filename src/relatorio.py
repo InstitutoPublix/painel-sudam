@@ -1476,8 +1476,9 @@ def _leitura(t: Territorio, ln, ik, valores: dict) -> str:
     usa_al = (ik.additive and ln.comp is not None and not zero) or (
         not ik.magnitude and not fmt.isna(ln.refs.get(perfil.AMZ, float("nan"))) and "al" in t.op.refs)
     if usa_al and perfil.al_por_estados(t.D, ln.k) and t.D["al_parcial"]:
-        frases.append("Aqui, a Amazônia Legal é a soma dos nove estados, com o Maranhão inteiro, porque o dado só existe "
-                      "por estado.")
+        conta = ("a média dos nove estados, ponderada," if t.D["registry"][ln.k].agg_note.startswith("Média dos estados")
+                 else "a soma dos nove estados,")
+        frases.append(f"Aqui, a Amazônia Legal é {conta} com o Maranhão inteiro, porque o dado só existe por estado.")
     pos = t.pos(ln)
     if pos:
         plural, compl = _pares(t)

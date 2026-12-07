@@ -33,8 +33,10 @@ def fatia(D: dict, k: str) -> dict:
 
 
 def al_por_estados(D: dict, k: str) -> bool:
-    """O total da Amazônia Legal do indicador é a soma dos estados dela (o Maranhão entra inteiro)."""
-    return k in D["registry"] and D["registry"][k].agg_note.startswith("Soma dos estados")
+    """O valor da Amazônia Legal do indicador vem da soma ou da média ponderada dos estados dela (o Maranhão entra
+    inteiro). Sem "entra inteiro", a fonte já mede só a parte do estado na região (ex.: PRODES)."""
+    nota = D["registry"][k].agg_note if k in D["registry"] else ""
+    return nota.startswith(("Soma dos estados", "Média dos estados")) and "entra inteiro" in nota
 
 
 def referencias(D: dict, plvl: str, cod: int) -> tuple[tuple[str, str], ...]:

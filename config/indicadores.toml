@@ -64,7 +64,16 @@
 #                "Brasil"), `uf` e `cod`. O motivo aparece na ficha do indicador (Sobre o Painel)
 #   vazio_zero   true quando a fonte só lista os territórios com registro (ex.: casos de malária): nos anos com dado,
 #                município e estado sem valor na planilha valem zero (entram nas medianas, nos mapas e na Amazônia Legal)
-#   agregacao = "soma_estados"  a Amazônia Legal é a soma dos estados dela (quando o dado municipal é parcial)
+#   agregacao = "soma_estados"  a Amazônia Legal é a soma dos estados dela (quando o dado municipal é parcial ou não
+#                existe); o Maranhão entra inteiro, sinalizado no painel. Só nos anos com os 9 estados, ou, com
+#                `ausente_zero = true`, estado sem valor conta como zero (ex.: estado sem ferrovia)
+#   agregacao = "media_estados" taxa que só existe por estado: média dos 9 estados ponderada por `peso_estados`, só nos anos
+#                com os 9; o Maranhão entra inteiro, sinalizado no painel. `peso_estados` = chave de um indicador com valor
+#                por estado (ex.: "IND-001", a população, quando a planilha não traz o denominador da taxa) ou
+#                "municipios" (percentual de municípios). O build confere a mesma conta com os estados do Norte contra o
+#                valor publicado da região e avisa acima de 1,5% de desvio
+#   fonte_so_al  true quando a fonte só mede dentro da Amazônia Legal (ex.: PRODES): o valor do Maranhão na planilha já é
+#                o da parte dele na região; vale também como "Estado (parte AL)", e a ficha não diz que ele entra inteiro
 #   agregacao = "taxa_censo"    taxa de crescimento 2010–2022 da Amazônia Legal, recalculada com a população dos Censos
 
 # --- Indicadores que já estavam no painel ------------------------------------------------------
@@ -1429,44 +1438,49 @@ nota_agregacao = "estimativa: a planilha não traz o denominador exato; nos esta
 id = "IND-008"
 rotulo = "Índice de Gini"
 agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+nota_agregacao = "o Gini não se calcula a partir dos estados: a média deles ignora a desigualdade entre um estado e outro, e o cálculo exige os microdados da pesquisa"
 
 [[indicador]]
 id = "IND-014"
 rotulo = "Desemprego juvenil (18 a 24 anos)"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a população faz as vezes da força de trabalho de 18 a 24 anos, que a planilha não traz por estado; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
 
 [[indicador]]
 id = "IND-015"
 rotulo = "Taxa de desocupação"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a população faz as vezes da força de trabalho, que a planilha não traz por estado; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
 
 [[indicador]]
 id = "IND-016"
 rotulo = "Informalidade no trabalho"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a população faz as vezes do total de ocupados, que a planilha não traz por estado; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
 
 [[indicador]]
 id = "IND-017"
 rotulo = "Renda domiciliar per capita"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "ponderar pela população equivale a somar a renda e dividir pelo total de moradores; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
 
 
 [[indicador]]
 id = "IND-019"
 rotulo = "Pessoas resgatadas do trabalho escravo"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "soma_estados"
+nota_agregacao = "o dado existe só por estado"
 
 [[indicador]]
 id = "IND-020"
 rotulo = "Pobreza pela linha internacional (ODS 1.1.1)"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a taxa é sobre a população, que é o peso; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
 ressalva = "Linha de pobreza do ODS 1.1.1, diferente das linhas de US$ 2,15 e US$ 6,85 por dia da Síntese de Indicadores Sociais"
 
 [[indicador]]
@@ -1475,8 +1489,9 @@ chave = "IND-150-pob"
 rotulo = "Taxa de pobreza (US$ 6,85/dia)"
 categoria = "Pobreza (menos de US$ 6,85 por dia, em paridade de poder de compra, PPC de 2017)"
 unidade = "%"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a taxa é sobre a população, que é o peso; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
 
 [[indicador]]
 id = "IND-150"
@@ -1484,32 +1499,35 @@ chave = "IND-150-ext"
 rotulo = "Taxa de extrema pobreza (US$ 2,15/dia)"
 categoria = "Extrema pobreza (menos de US$ 2,15 por dia, em paridade de poder de compra, PPC de 2017)"
 unidade = "%"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a taxa é sobre a população, que é o peso; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
 
 [[indicador]]
 id = "IND-031"
 rotulo = "Analfabetismo (15 anos ou mais)"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a população faz as vezes da população de 15 anos ou mais, que a planilha não traz por estado; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
 
 [[indicador]]
 id = "IND-109"
 rotulo = "Anos de estudo"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a população faz as vezes da população de 15 anos ou mais, que a planilha não traz por estado; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
 
 [[indicador]]
 id = "IND-033"
 rotulo = "Alunos de mestrado e doutorado"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "soma_estados"
+nota_agregacao = "o dado existe só por estado"
 
 [[indicador]]
 id = "IND-034"
 rotulo = "Docentes do ensino superior com doutorado"
 agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+nota_agregacao = "a média dos estados exige o total de docentes de cada um, que a planilha não traz; ponderar pela população se afasta do valor publicado da região Norte (desvio de 3%)"
 
 [[indicador]]
 id = "IND-035"
@@ -1517,8 +1535,8 @@ chave = "IND-035-capes"
 rotulo = "Bolsas de pós-graduação (CAPES)"
 categoria = "CAPES (mestrado e doutorado, bolsas concedidas)"
 unidade = "Nº de bolsas"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "soma_estados"
+nota_agregacao = "o dado existe só por estado"
 
 [[indicador]]
 id = "IND-035"
@@ -1526,14 +1544,14 @@ chave = "IND-035-cnpq"
 rotulo = "Bolsas de pós-graduação (CNPq)"
 categoria = "CNPq (mestrado e doutorado, bolsas-ano)"
 unidade = "Bolsas-ano"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "soma_estados"
+nota_agregacao = "o dado existe só por estado; sem valor em 2019 e 2023, quando falta um estado na fonte"
 
 [[indicador]]
 id = "IND-078"
 rotulo = "Gasto estadual em C&T"
 agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+nota_agregacao = "a média dos estados exige a receita total de cada um, que a planilha não traz; ponderar pela população se afasta do valor publicado da região Norte (desvio de 4%)"
 casas = 2  # 0,85% × 0,84%: com uma casa, valores e diferenças não fecham ("0,9% × 0,8%, 0,01 p.p.")
 
 [[indicador]]
@@ -1545,32 +1563,36 @@ nota_agregacao = "o dado existe só por estado: a Amazônia Legal é a soma dos 
 [[indicador]]
 id = "IND-164"
 rotulo = "Empresas no Inova Simples"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "soma_estados"
+nota_agregacao = "o dado existe só por estado"
 
 [[indicador]]
 id = "IND-046"
 rotulo = "Déficit habitacional"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a população faz as vezes do total de domicílios, que a planilha não traz por estado; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
 
 [[indicador]]
 id = "IND-047"
 rotulo = "Inadequação habitacional urbana"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a população faz as vezes dos domicílios urbanos, que a planilha não traz por estado; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
 
 [[indicador]]
 id = "IND-108"
 rotulo = "Energia elétrica em tempo integral"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a população faz as vezes do total de domicílios, que a planilha não traz por estado; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
 
 [[indicador]]
 id = "IND-052"
 rotulo = "Acesso à internet"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a população faz as vezes do total de domicílios, que a planilha não traz por estado; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
 
 [[indicador]]
 id = "IND-142"
@@ -1578,15 +1600,16 @@ rotulo = "Rodovias em estado bom ou ótimo"
 categorias = ["Ótimo", "Bom"]
 unidade = "% da extensão pesquisada"
 agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+nota_agregacao = "a média dos estados exige a extensão pesquisada em cada um, que a planilha não traz (só a distribuição em %)"
 
 [[indicador]]
 id = "IND-181"
 rotulo = "Carga transportada por ferrovia"
 categoria = "toneladas úteis (TU)"
 unidade = "t (toneladas úteis)"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "soma_estados"
+ausente_zero = true
+nota_agregacao = "o dado existe só por estado; estado sem carga ferroviária com origem nele conta como zero"
 
 [[indicador]]
 id = "IND-087"
@@ -1598,8 +1621,9 @@ ressalva = "Conta a UF por onde o turista entrou no país, não o destino da via
 [[indicador]]
 id = "IND-054"
 rotulo = "Desmatamento anual (PRODES)"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "soma_estados"
+fonte_so_al = true
+nota_agregacao = "é o total oficial do PRODES para a Amazônia Legal"
 # área desmatada no ano (km²), não taxa: cresce com o tamanho do estado, como os totais
 leitura = "magnitude"
 casas = 0
@@ -1607,20 +1631,22 @@ casas = 0
 [[indicador]]
 id = "IND-058"
 rotulo = "Estratégias de prevenção a desastres"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "municipios"
+nota_agregacao = "o percentual é de municípios do estado, então ponderar pelo número de municípios dá a conta exata (reproduz os valores publicados do Norte e do Brasil)"
 
 [[indicador]]
 id = "IND-131"
 rotulo = "Agrotóxicos comercializados"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "soma_estados"
+nota_agregacao = "o dado existe só por estado"
 
 [[indicador]]
 id = "IND-158"
 rotulo = "Visitas a Unidades de Conservação federais"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "soma_estados"
+ausente_zero = true
+nota_agregacao = "o dado existe só por estado; estado sem visitas registradas conta como zero"
 
 [[indicador]]
 id = "IND-079"
@@ -1649,7 +1675,7 @@ nota_agregacao = "o dado existe só por estado: a Amazônia Legal é a soma dos 
 id = "IND-125"
 rotulo = "Indicações Geográficas registradas"
 agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+nota_agregacao = "somar os estados contaria duas vezes as Indicações Geográficas que abrangem mais de um estado (no Norte, a soma dá 22, e a região tem 21)"
 
 [[indicador]]
 id = "IND-167"
@@ -1674,38 +1700,41 @@ id = "IND-168"
 rotulo = "Municípios em consórcios públicos"
 categoria = "Municípios consorciados (%)"
 unidade = "% dos municípios"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "municipios"
+nota_agregacao = "o percentual é de municípios do estado, então ponderar pelo número de municípios dá a conta exata (reproduz os valores publicados do Norte e do Brasil)"
 
 [[indicador]]
 id = "IND-042"
 rotulo = "Taxa de homicídios"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a taxa é por habitante, e a população é o peso; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
 
 [[indicador]]
 id = "IND-090"
 rotulo = "Taxa de feminicídio"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a população total faz as vezes da feminina, que a planilha não traz por estado; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%); sem valor em 2016 e 2017, quando faltam estados na fonte"
 
 [[indicador]]
 id = "IND-049"
 rotulo = "Apreensões de drogas"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "soma_estados"
+nota_agregacao = "o dado existe só por estado; sem valor em 2021 e 2023, quando faltam estados na fonte"
 
 [[indicador]]
 id = "IND-050"
 rotulo = "Armas de fogo apreendidas"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "soma_estados"
+nota_agregacao = "o dado existe só por estado"
 
 [[indicador]]
 id = "IND-060"
 rotulo = "Conflitos no campo"
-agregacao = "publicado"
-nota_agregacao = "o dado existe só por estado, e somar os estados incluiria o Maranhão inteiro, que só em parte é Amazônia Legal"
+agregacao = "soma_estados"
+nota_agregacao = "o dado existe só por estado"
 
 # --- Base de novembro: IND-193 a IND-203 -------------------------------------------------------
 # 194, 195, 199, 200, 201 e 202 existem só por UF; 193, 196, 197, 198 e 203 também por município.
