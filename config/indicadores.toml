@@ -219,19 +219,24 @@ rotulo = "Cobertura da Saúde da Família"
 peso = "IND-001"
 
 [[indicador]]
+# IND-040, IND-041 e IND-048: a fonte calcula a taxa de cada município com a população da RIPSA (Ministério da Saúde);
+# com ela, a conta refeita para os estados reproduz os valores publicados, e com a "População total" da planilha, não
 id = "IND-040"
 rotulo = "Mortalidade por doenças crônicas"
-peso = "IND-001"
+peso_ripsa = "pop"
+nota_agregacao = "mesma população com que a fonte calculou a taxa de cada município; nos estados, a conta reproduz os valores publicados"
 
 [[indicador]]
 id = "IND-041"
 rotulo = "Mortalidade por suicídio"
-peso = "IND-001"
+peso_ripsa = "pop"
+nota_agregacao = "mesma população com que a fonte calculou a taxa de cada município; nos estados, a conta reproduz os valores publicados"
 
 [[indicador]]
 id = "IND-048"
 rotulo = "Internações por saneamento inadequado"
-peso = "IND-001"
+peso_ripsa = "pop"
+nota_agregacao = "mesma população com que a fonte calculou a taxa de cada município; nos estados, a conta reproduz os valores publicados"
 
 [[indicador]]
 id = "IND-051"
@@ -796,12 +801,12 @@ peso = "IND-001"
 nota_agregacao = "estimativa: a planilha não traz o denominador exato; nos estados, a diferença para o valor publicado fica em torno de 1,0%"
 
 [[indicador]]
-# aproximação conferida: diferença mediana 0.4% e até 2.2% em 9 de cada 10 estados-ano
+# a fonte calcula a incidência de cada município com a população da RIPSA: com ela, a conta reproduz os estados
 id = "IND-113"
 rotulo = "Incidência de dengue"
 agregacao = "media_ponderada"
-peso = "IND-001"
-nota_agregacao = "estimativa: a planilha não traz o denominador exato; nos estados, a diferença para o valor publicado fica em torno de 0,4%"
+peso_ripsa = "pop"
+nota_agregacao = "mesma população com que a fonte calculou a taxa de cada município; nos estados, a conta reproduz os valores publicados"
 
 [[indicador]]
 # Amazônia Legal sem valor: o valor estadual não é a soma das prefeituras
@@ -956,16 +961,16 @@ peso_ana = "pop_urbana"
 nota_agregacao = "a ponderação que a ficha manda, e que reproduz os valores das 27 UFs"
 
 [[indicador]]
-# aproximação conferida: diferença mediana 1.0% e até 3.4% em 9 de cada 10 estados-ano
 # vegetação natural mapeada pelo MapBiomas, não área verde urbana; a planilha traz ha por 100 mil habitantes
+# o valor de cada município foi calculado com a população da RIPSA: com ela, a conta reproduz os estados
 id = "IND-062"
 rotulo = "Vegetação natural por habitante"
 unidade = "ha por habitante"
 escala = 0.00001
 casas = 1
 agregacao = "media_ponderada"
-peso = "IND-001"
-nota_agregacao = "estimativa: a planilha não traz o denominador exato; nos estados, a diferença para o valor publicado fica em torno de 1,0%"
+peso_ripsa = "pop"
+nota_agregacao = "mesma população com que a fonte calculou o valor por habitante de cada município; nos estados, a conta reproduz os valores publicados"
 
 [[indicador]]
 # média ponderada exata: reproduz o valor estadual
@@ -1421,13 +1426,13 @@ nota_agregacao = "precisa da dotação de investimentos, que a planilha não tra
 # 9. Segurança pública
 
 [[indicador]]
-# aproximação conferida: diferença mediana 0.3% e até 1.0% em 9 de cada 10 estados-ano
+# a taxa de cada município foi calculada com a população da RIPSA: com ela, a conta reproduz os estados
 id = "IND-190"
 rotulo = "Mortes violentas intencionais"
 categoria = "Sistema Nacional de Informações de Segurança Pública (Sinesp), sem mortes por intervenção policial"
 agregacao = "media_ponderada"
-peso = "IND-001"
-nota_agregacao = "estimativa: a planilha não traz o denominador exato; nos estados, a diferença para o valor publicado fica em torno de 0,3%"
+peso_ripsa = "pop"
+nota_agregacao = "mesma população com que a taxa de cada município foi calculada; nos estados, a conta reproduz os valores publicados"
 
 # --- Lote 6: indicadores só por estado, região e Brasil (sem dado municipal) ------------------------------
 # Sem municípios, a Amazônia Legal não pode ser recalculada: somar os estados incluiria o Maranhão inteiro.
@@ -1839,10 +1844,10 @@ categoria = "IPA (por mil habitantes)"
 unidade = "Casos por mil habitantes"
 agregacao = "razao_totais"
 numerador = "IND-197-casos"
-peso = "IND-001"
+peso_ripsa = "pop"
 fator = 1000
 vazio_zero = true
-nota_agregacao = "casos dos municípios ÷ população dos municípios × 1.000, como manda a ficha; município sem caso tem IPA zero"
+nota_agregacao = "a população da RIPSA é a que manda a ficha e a mesma com que a fonte calculou o IPA de cada município; município sem caso tem IPA zero"
 
 [[indicador]]
 id = "IND-198"
