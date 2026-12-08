@@ -576,7 +576,7 @@ ABERTURA_EIXO = {
        "cooperação entre municípios.",
     # só o que os indicadores do eixo medem: não há série de homicídios de jovens nem de proteção das fronteiras
     9: "Esta dimensão analisa a segurança pública e os conflitos territoriais: a violência letal (mortes violentas "
-       "intencionais, homicídios e feminicídios), as apreensões de drogas e de armas, os conflitos no campo, a "
+       "intencionais, homicídios e feminicídios), as apreensões de drogas e de armas, os conflitos por terra, a "
        "fiscalização dos ilícitos ambientais e a segurança viária.",
 }
 

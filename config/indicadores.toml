@@ -1737,7 +1737,7 @@ nota_agregacao = "o dado existe só por estado"
 
 [[indicador]]
 id = "IND-060"
-rotulo = "Conflitos no campo"
+rotulo = "Conflitos por terra"
 agregacao = "soma_estados"
 nota_agregacao = "o dado existe só por estado"
 
