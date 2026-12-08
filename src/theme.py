@@ -214,24 +214,24 @@ h1, h2, h3 {{ color: {INK}; }}
 .kpi.sel {{ border:2px solid {INK}; box-shadow:0 3px 12px rgba(4,65,60,.16); }}
 
 /* cartões pequenos com tendência (Visão Geral, eixo a eixo): altura fixa para a grade ficar alinhada */
-.mini {{ background:{SURFACE}; border:1px solid {LINE}; border-radius:14px; padding:12px 14px 8px; height:212px;
+.mini {{ background:{SURFACE}; border:1px solid {LINE}; border-radius:14px; padding:12px 14px 8px; height:226px;
   display:flex; flex-direction:column; margin-bottom:14px; box-shadow:0 2px 8px rgba(4,65,60,.05); }}
 .mini.sel {{ border:2px solid {INK}; box-shadow:0 3px 12px rgba(4,65,60,.16); }}
-.mini .lb {{ font-size:.68rem; letter-spacing:.05em; text-transform:uppercase; color:{MUTED}; font-weight:700;
+.mini .lb {{ font-size:.76rem; letter-spacing:.05em; text-transform:uppercase; color:{MUTED}; font-weight:700;
   line-height:1.25; min-height:2.5em; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
   overflow:hidden; }}
 .mini.sel .lb {{ color:{INK}; }}
-.mini .vl {{ font-size:1.45rem; font-weight:800; color:{TEXT}; line-height:1.2; }}
-.mini .sb {{ font-size:.86rem; color:{MUTED}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
-.mini .dl {{ font-size:.88rem; min-height:1.2em; }}
-.mini .dl .rs {{ font-size:.72rem; line-height:1.25; color:{MUTED}; display:-webkit-box; -webkit-line-clamp:2;
+.mini .vl {{ font-size:1.62rem; font-weight:800; color:{TEXT}; line-height:1.2; }}
+.mini .sb {{ font-size:.94rem; color:{MUTED}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
+.mini .dl {{ font-size:.96rem; min-height:1.2em; }}
+.mini .dl .rs {{ font-size:.8rem; line-height:1.25; color:{MUTED}; display:-webkit-box; -webkit-line-clamp:2;
                  -webkit-box-orient:vertical; overflow:hidden; }}
 .mini .sp {{ margin-top:auto; }}
 .mini .sp svg {{ display:block; width:100%; height:38px; overflow:visible; }}
-.mini .yr {{ display:flex; justify-content:space-between; font-size:.78rem; color:{MUTED}; gap:6px; }}
+.mini .yr {{ display:flex; justify-content:space-between; font-size:.86rem; color:{MUTED}; gap:6px; }}
 .mini .yr b {{ color:{TEXT}; font-weight:700; }}
 .mini .yr.c span {{ flex:1; text-align:center; font-weight:600; }}
-.mini .bv {{ position:absolute; transform:translate(-50%,-115%); font-size:.84rem; font-weight:700; color:{TEXT}; white-space:nowrap; }}
+.mini .bv {{ position:absolute; transform:translate(-50%,-115%); font-size:.92rem; font-weight:700; color:{TEXT}; white-space:nowrap; }}
 /* passar o mouse na linha: ponto, guia vertical e etiqueta "ano: valor" (HTML sobre o SVG, sem deformar o ponto) */
 .mini .sp {{ position:relative; }}
 .mini .hz-area {{ position:absolute; left:0; right:0; top:0; height:38px; }}
@@ -239,11 +239,12 @@ h1, h2, h3 {{ color: {INK}; }}
 .mini .hz b {{ display:none; position:absolute; top:0; bottom:0; border-left:1px dashed rgba(4,65,60,.45); }}
 .mini .hz i {{ display:none; position:absolute; width:9px; height:9px; border-radius:50%; background:{INK};
   border:2px solid {SURFACE}; box-shadow:0 0 0 1px {INK}; transform:translate(-50%,-50%); }}
-.mini .hz span {{ display:none; position:absolute; background:{INK}; color:{BG}; font-size:.68rem; font-weight:600;
+.mini .hz span {{ display:none; position:absolute; background:{INK}; color:{BG}; font-size:.76rem; font-weight:600;
   padding:2px 7px; border-radius:6px; white-space:nowrap; z-index:5; box-shadow:0 2px 6px rgba(4,65,60,.25); }}
 .mini .hz:hover b, .mini .hz:hover i, .mini .hz:hover span {{ display:block; }}
-.mini .nota {{ margin-top:auto; height:50px; display:flex; align-items:center; justify-content:center;
-  font-size:.7rem; color:{MUTED}; background:rgba(4,65,60,.04); border-radius:8px; text-align:center; padding:0 8px; }}
+.mini .nota {{ margin-top:auto; min-height:50px; display:flex; align-items:center; justify-content:center;
+  font-size:.8rem; line-height:1.3; color:{MUTED}; background:rgba(4,65,60,.04); border-radius:8px; text-align:center;
+  padding:6px 10px; }}  /* nota longa (ex.: quebra de método): a caixa cresce para cima, no espaço livre do cartão */
 .up {{ color:{GREEN}; font-weight:700; }} .down {{ color:{RED}; font-weight:700; }}
 .neutro {{ color:{TEXT}; font-weight:700; }}
 
