@@ -2033,3 +2033,29 @@ unidade = "Nº de ingressantes"
 agregacao = "soma"
 cobertura_minima = 0
 nota_agregacao = "soma dos municípios; município sem ingressante com FIES conta como zero"
+
+# --- Base de dezembro: IND-204 a IND-206 -------------------------------------------------------
+# 204 vem dos Censos por município; 205 e 206 existem só por UF (Projeções da População do IBGE, revisão 2024).
+
+[[indicador]]
+# Censo: média dos índices municipais ponderada pela população de 0 a 14 anos = (65+) ÷ (0–14) somados nos municípios,
+# que é a regra da ficha (como na razão de dependência)
+id = "IND-204"
+rotulo = "Índice de envelhecimento"
+agregacao = "media_ponderada"
+peso_censo = "pop_0_14"
+nota_agregacao = "calculado com a população por idade do Censo, como manda a ficha"
+
+[[indicador]]
+id = "IND-205"
+rotulo = "Taxa de fecundidade total"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a população faz as vezes das mulheres de 15 a 49 anos, que a planilha não traz por estado; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
+
+[[indicador]]
+id = "IND-206"
+rotulo = "Taxa bruta de natalidade"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "ponderar pela população equivale a somar os nascimentos e dividir pelo total de habitantes; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
