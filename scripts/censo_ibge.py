@@ -9,7 +9,10 @@ os municípios e recalcular a razão, como manda a ficha) é preciso essa popula
 (`peso_censo` em config/indicadores.toml). Os números são os mesmos que o Roteiro de Extração manda extrair:
 
     2022  Tabela 9923 (população total e urbana) e Tabela 9514 (população por idade)
-    2010  Tabela 202  (população total e urbana) e Tabela 200  (população por idade)
+    2010  Tabela 202  (população total e urbana) e Tabela 3107 (população por idade, Sinopse do Censo 2010)
+
+A idade de 2010 vem da Sinopse (universo), como nas fichas do IND-010 e do IND-204; a Tabela 200 é da amostra e dá
+valores um pouco diferentes.
 
 Colunas: cod (IBGE, 7 dígitos), ano, pop_total, pop_urbana, pop_0_14, pop_15_64, pop_65_mais.
 Rode de novo só se o IBGE revisar os dados dos Censos; o arquivo é pequeno e fica no repositório.
@@ -46,20 +49,23 @@ def consulta(caminho: str, tentativas: int = 4) -> list[dict]:
 
 
 def faixa(rotulo: str) -> str | None:
-    """'0 a 4 anos' -> '0_14'; '65 a 69 anos' e '100 anos ou mais' -> '65_mais'; outros rótulos (idade simples, meses) -> None."""
+    """'0 a 4 anos' -> '0_14'; '65 a 69 anos' e '100 anos ou mais' -> '65_mais'; outros rótulos (idade simples, meses,
+    grupos que não são quinquenais, como '1 a 4 anos' e '80 anos ou mais') -> None, para não contar ninguém duas vezes."""
     if rotulo == "100 anos ou mais":
         return "65_mais"
     m = QUINQUENAL.match(rotulo)
     if not m:
         return None
-    ini = int(m.group(1))
+    ini, fim = int(m.group(1)), int(m.group(2))
+    if ini % 5 or fim != ini + 4:
+        return None
     return "0_14" if ini <= 10 else "15_64" if ini <= 60 else "65_mais"
 
 
 _CODIGOS: dict[int, str] = {}
 # (consulta de descoberta, nº da coluna da faixa de idade na resposta) por Censo; o Acre é pequeno e basta para listar as faixas
 _IDADE = {2022: ("t/9514/n6/in%20n3%2012/v/93/p/2022/c2/0/c287/all", "D5"),
-          2010: ("t/200/n6/in%20n3%2012/v/93/p/2010/c1/0/c2/0/c58/all", "D6")}
+          2010: ("t/3107/n6/in%20n3%2012/v/93/p/2010/c1/0/c2/0/c58/all", "D6")}
 
 
 def codigos_idade(ano: int) -> str:
@@ -84,7 +90,7 @@ def uf(n3: int) -> pd.DataFrame:
             linhas.append((int(r["D1C"]), ano, "pop_" + sit, float(r["V"]) if r["V"] not in ("-", "..", "...", "X") else None))
     # idade (grupos quinquenais)
     i22 = consulta(f"t/9514/{base}/p/2022/c2/0/c287/{codigos_idade(2022)}")
-    i10 = consulta(f"t/200/{base}/p/2010/c1/0/c2/0/c58/{codigos_idade(2010)}")
+    i10 = consulta(f"t/3107/{base}/p/2010/c1/0/c2/0/c58/{codigos_idade(2010)}")
     for ano, rs, col in ((2022, i22, "D5N"), (2010, i10, "D6N")):
         for r in rs:
             f = faixa(r[col])

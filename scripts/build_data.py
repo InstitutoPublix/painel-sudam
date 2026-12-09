@@ -317,17 +317,17 @@ def interpolated(mun: pd.DataFrame, col: str) -> pd.DataFrame:
     return p.interpolate(axis=1, method="index", limit_direction="both")
 
 
-def media_estados(est: pd.DataFrame, i: str, peso: str, mun: pd.DataFrame) -> pd.Series:
+def media_estados(est: pd.DataFrame, i: str, peso: str, mun: pd.DataFrame, pontas: bool = True) -> pd.Series:
     """Média de `i` nos estados de `est`, ponderada por ano: pelo indicador `peso` de cada estado (anos sem dado
-    interpolados ou repetidos nas pontas, como no peso dos municípios) ou, com peso "municipios", pelo número de
-    municípios de cada estado. Só nos anos em que todos os estados têm valor; nos demais, NaN."""
+    interpolados ou, com `pontas`, repetidos nas pontas, como no peso dos municípios) ou, com peso "municipios", pelo
+    número de municípios de cada estado. Só nos anos em que todos os estados têm valor; nos demais, NaN."""
     v = est.pivot(index="ano", columns="uf", values=i).sort_index()
     if peso == "municipios":
         n = mun.groupby("uf").cod.nunique().reindex(v.columns)
         w = pd.DataFrame(np.tile(n.to_numpy(float), (len(v), 1)), index=v.index, columns=v.columns)
     else:
-        w = est.pivot(index="ano", columns="uf", values=peso).sort_index().interpolate(method="index",
-                                                                                       limit_direction="both")
+        w = est.pivot(index="ano", columns="uf", values=peso).sort_index().interpolate(
+            method="index", limit_direction="both", limit_area=None if pontas else "inside")
     ok = v.notna().all(axis=1) & w.notna().all(axis=1) & (w.sum(axis=1) > 0)
     return ((v * w).sum(axis=1) / w.sum(axis=1)).where(ok)
 
@@ -495,6 +495,10 @@ def main():
     campos_ext: dict[str, tuple[str, str]] = {}  # totais de TOTAIS_EXTERNOS (`numerador_rais`, `peso_sim`...): chave -> (fonte, campo)
     pesos_implicitos: dict[str, tuple[str, str]] = {}  # `peso_implicito`: peso -> (numerador, indicador); peso = numerador ÷ valor
     pesos_estados: dict[str, str] = {}  # media_estados: chave -> indicador usado como peso de cada estado, ou "municipios"
+    # media_estados com peso calculado por estado: `peso_estados_implicito` (peso -> (numerador, indicador); peso =
+    # numerador ÷ valor) e `peso_estados_ano_anterior` (peso -> indicador cujo valor do ano anterior é o peso)
+    pesos_estados_implicitos: dict[str, tuple[str, str]] = {}
+    pesos_estados_anteriores: dict[str, str] = {}
     for it in items:
         i, ref = it["chave"], it["id"]
         if ref not in lista.index:
@@ -556,11 +560,27 @@ def main():
                       f"(a ficha cita: '{ficha['weight']}').")
             continue
         if rule == "media_estados":
-            pe = it.get("peso_estados")
-            if pe != "municipios" and pe not in chaves:
+            pe, num_est = it.get("peso_estados"), it.get("peso_estados_implicito")
+            if num_est:
+                # denominador implícito de cada estado: numerador ÷ valor publicado (ex.: registros ÷ taxa = a população
+                # que a fonte usou); a média ponderada por ele é a soma dos numeradores ÷ a soma dos denominadores
+                if pe or num_est not in chaves:
+                    rep.error(f"{i}: `peso_estados_implicito` exige a chave de um indicador do painel com valor por estado "
+                              "(o numerador da razão) e dispensa `peso_estados`.")
+                    continue
+                pe = f"{i}#implicito_estados"
+                pesos_estados_implicitos[pe] = (num_est, i)
+            elif pe != "municipios" and pe not in chaves:
                 rep.error(f"{i}: media_estados exige `peso_estados` = \"municipios\" ou a chave de um indicador do painel "
                           f"com valor por estado (a ficha cita: '{ficha['weight']}').")
                 continue
+            if it.get("peso_estados_ano_anterior"):
+                # taxa de variação (ex.: crescimento real do VAB): o peso de cada estado é o valor do ano anterior
+                if pe not in chaves:
+                    rep.error(f"{i}: `peso_estados_ano_anterior` exige `peso_estados` = chave de um indicador do painel.")
+                    continue
+                pesos_estados_anteriores[f"{i}#anterior_estados"] = pe
+                pe = f"{i}#anterior_estados"
             pesos_estados[i] = pe
         if rule == "razao_totais":
             if not (it.get("numerador") and peso):
@@ -572,7 +592,8 @@ def main():
                 rep.error(f"{i}: media_razoes exige `razoes_de` (um de {', '.join(TOTAIS_POR_GRUPO)}).")
                 continue
             medias_razoes[i] = (it["razoes_de"], float(it.get("fator", 1)))
-        if (peso and peso not in lista.index and peso not in chaves and peso not in pesos_coluna
+        # peso "municipios": cada município conta 1 (percentual de municípios a partir do 0/1 de cada um)
+        if (peso and peso != "municipios" and peso not in lista.index and peso not in chaves and peso not in pesos_coluna
                 and peso not in pesos_censo and peso not in campos_ext and peso not in pesos_implicitos):
             rep.error(f"{i}: peso {peso} não existe na aba '{LISTA}' nem em config/indicadores.toml.")
             continue
@@ -587,6 +608,7 @@ def main():
     weights -= set(campos_ext)  # os totais externos também não
     weights -= set(pesos_implicitos)  # calculados depois, a partir do numerador
     weights |= {num for num, _ in pesos_implicitos.values()}
+    weights -= {"municipios"}  # constante, criado depois
 
     def coluna(i: str) -> str:
         """Coluna de cada entrada: `coluna` explícita, a `categoria` da ficha ("Nome — Categoria"), todas as
@@ -609,6 +631,13 @@ def main():
         if p in pesos_implicitos:
             num, ind = pesos_implicitos[p]
             return f"denominador implícito de cada município ({nome_peso(num)} ÷ {lista.loc[cfg_by_key[ind]['id'], 'Indicador']})"
+        if p in pesos_estados_implicitos:
+            num, ind = pesos_estados_implicitos[p]
+            return f"denominador implícito de cada estado ({nome_peso(num)} ÷ {nome_peso(ind)})"
+        if p in pesos_estados_anteriores:
+            return f"{nome_peso(pesos_estados_anteriores[p])} do ano anterior"
+        if p == "municipios":
+            return "número de municípios"
         if p in pesos_censo:
             return CAMPOS_CENSO[pesos_censo[p]] + " (SIDRA/IBGE)"
         if p in campos_ext:
@@ -627,6 +656,8 @@ def main():
 
     mun, est, reg, bra = (frames[k] for k in ("Município", "Estado", "Grande Região", "Brasil"))
     ind_ids = list(rules)
+    if any(p == "municipios" for _, p in rules.values()):
+        mun["municipios"] = 1.0  # peso "municipios": cada município conta 1
 
     censo = None
     if pesos_censo or any(r == "taxa_censo" for r, _ in rules.values()):
@@ -740,6 +771,16 @@ def main():
             if ficha is not None:
                 ficha.setdefault("discarded", []).append({"anos": years_text(regra["anos"]), "nivel": regra.get("nivel", ""),
                                                           "uf": regra.get("uf", ""), "motivo": regra["motivo"]})
+    # pesos calculados de cada estado (media_estados), depois do `descartar`: o implícito (numerador ÷ valor, nos anos em
+    # que os dois existem; ano sem peso fica com o mais próximo, interpolado em media_estados) e o do ano anterior (o
+    # primeiro ano, sem o anterior, fica sem valor)
+    for p, (num, ind) in pesos_estados_implicitos.items():
+        if num in est and ind in est:
+            est[p] = est[num] / est[ind].where(est[ind] > 0)
+    for p, base in pesos_estados_anteriores.items():
+        if base in est:
+            anterior = est.set_index(["cod", "ano"])[base]
+            est[p] = anterior.reindex(pd.MultiIndex.from_arrays([est.cod, est.ano - 1])).to_numpy()
     amz = amazonia_legal(mun, rules, minimos, rep, razoes=razoes)
     bra0 = bra.copy()  # valores do Recorte Brasil antes de qualquer ajuste (`al_de` lê daqui)
     # soma dos estados: o indicador só é divulgado para parte dos municípios, então o total da Amazônia Legal é a soma dos
@@ -758,10 +799,12 @@ def main():
             # taxa que só existe por estado: média dos estados da região ponderada pelo denominador (ou pelo que faz as
             # vezes dele, como a população), só nos anos em que todos têm dado. O Maranhão entra inteiro. Conferência: a
             # mesma conta com os estados do Norte (todos na Amazônia Legal) deve reproduzir o valor publicado da região
-            amz[i] = amz.ano.map(media_estados(est[est.al], i, pesos_estados[i], mun))
+            # peso do ano anterior: o primeiro ano da série fica sem valor, em vez de usar o peso de outro ano
+            pontas = pesos_estados[i] not in pesos_estados_anteriores
+            amz[i] = amz.ano.map(media_estados(est[est.al], i, pesos_estados[i], mun, pontas))
             pub_n = reg.loc[reg.nome == "Norte"].set_index("ano")[i] if i in reg else pd.Series(dtype=float)
             fmt = next(f for f in fichas if f["id"] == i)["display"]["format"]
-            dif = desvio_estimativa(media_estados(est[est.regiao == "Norte"], i, pesos_estados[i], mun), pub_n, fmt)
+            dif = desvio_estimativa(media_estados(est[est.regiao == "Norte"], i, pesos_estados[i], mun, pontas), pub_n, fmt)
             if dif is None:
                 rep.warn(f"{i}: média dos estados sem valor publicado da região Norte para conferir.")
             elif dif[0]:
@@ -893,7 +936,8 @@ def main():
                  "inteiro)" if rule == "media_estados"
             else "Soma dos municípios da região mais os registros das UFs sem município identificado (o Maranhão entra inteiro "
                  "nessa parcela)" if rule == "soma_com_sem_municipio"
-            else f"Razão entre totais: soma de {nome_peso(razoes[i][0])} nos municípios ÷ soma de {nome_peso(peso)}"
+            else f"Razão entre totais: soma de {nome_peso(razoes[i][0])} nos municípios ÷ "
+                 + ("número de municípios" if peso == "municipios" else f"soma de {nome_peso(peso)}")
                  + (f" × {razoes[i][1]:g}" if razoes[i][1] != 1 else "") if rule == "razao_totais"
             else f"Média simples das razões de cada grupo ({TOTAIS_POR_GRUPO[medias_razoes[i][0]][5]}), com numerador e "
                  "denominador somados nos municípios da região" if rule == "media_razoes"

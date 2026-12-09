@@ -72,6 +72,12 @@
 #                por estado (ex.: "IND-001", a população, quando a planilha não traz o denominador da taxa) ou
 #                "municipios" (percentual de municípios). O build confere a mesma conta com os estados do Norte contra o
 #                valor publicado da região e avisa acima de 1,5% de desvio
+#   peso_estados_implicito  na media_estados, chave do numerador da taxa: o peso de cada estado é numerador ÷ valor (ex.:
+#                registros ÷ taxa = a população que a fonte usou), e a média vira soma dos numeradores ÷ soma dos
+#                denominadores; dispensa `peso_estados`
+#   peso_estados_ano_anterior  true na media_estados de uma taxa de variação (ex.: crescimento real): o peso de cada estado
+#                é o valor de `peso_estados` no ano anterior
+#   peso = "municipios"  na razao_totais, cada município conta 1: com numerador 0/1, dá o percentual de municípios
 #   fonte_so_al  true quando a fonte só mede dentro da Amazônia Legal (ex.: PRODES): o valor do Maranhão na planilha já é
 #                o da parte dele na região; vale também como "Estado (parte AL)", e a ficha não diz que ele entra inteiro
 #   agregacao = "taxa_censo"    taxa de crescimento 2010–2022 da Amazônia Legal, recalculada com a população dos Censos
@@ -2059,3 +2065,1245 @@ rotulo = "Taxa bruta de natalidade"
 agregacao = "media_estados"
 peso_estados = "IND-001"
 nota_agregacao = "ponderar pela população equivale a somar os nascimentos e dividir pelo total de habitantes; a mesma conta com os estados do Norte reproduz o valor publicado da região (desvio abaixo de 1%)"
+
+# --- Base de dezembro (2): IND-207 a IND-241 e IND-130 ---------------------------------------------
+# 207, 208, 224, 226, 227, 237 e 238 existem só por UF; os demais também por município. A Amazônia Legal segue a coluna
+# "Se Não, Como Calcular a Amazônia Legal?" de cada ID; cada regra foi conferida contra os valores publicados dos estados,
+# das regiões e do Brasil na própria planilha.
+
+[[indicador]]
+id = "IND-207"
+rotulo = "Esperança de vida ao nascer"
+unidade = "Anos"
+casas = 1
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a ficha manda ponderar pela população, uma aproximação (a conta exata exigiria a tábua de mortalidade da região); a mesma conta com os estados do Norte reproduz o valor publicado da região"
+
+[[indicador]]
+id = "IND-208"
+rotulo = "Domicílios em insegurança alimentar grave"
+unidade = "% dos domicílios"
+agregacao = "publicado"
+# conferido: ponderar pelo total de domicílios da tabela 9552 do SIDRA reproduz o Norte publicado (7,75% e 6,26% contra
+# 7,7% e 6,3%); pela população, fica 2% fora (6,38% em 2024). Com a coluna de domicílios na planilha, vira media_estados
+nota_agregacao = "a ficha manda ponderar pelo total de domicílios de cada estado (variável Domicílios da tabela 9552 do SIDRA), que a planilha não traz; a população no lugar dele fica 2% fora do valor publicado do Norte"
+
+[[indicador]]
+id = "IND-209"
+chave = "IND-209-trabalho-n"
+rotulo = "Ocupados que trabalham em outro município"
+categoria = "ocupados que trabalham em outro município (pessoas)"
+unidade = "Pessoas"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-209"
+chave = "IND-209-trabalho"
+rotulo = "Ocupados que trabalham em outro município (%)"
+categoria = "% dos ocupados que trabalham em outro município"
+unidade = "% dos ocupados"
+agregacao = "media_ponderada"
+peso_implicito = "IND-209-trabalho-n"
+nota_agregacao = "o peso de cada município é o total de ocupados (pessoas ÷ percentual), então a média é a soma das pessoas ÷ a soma dos ocupados, como manda a ficha; em 2010, 4 municípios com 0 pessoas usam o total de ocupados de 2022"
+
+[[indicador]]
+id = "IND-209"
+chave = "IND-209-estudo-n"
+rotulo = "Estudantes que estudam em outro município"
+categoria = "estudantes que estudam em outro município (pessoas)"
+unidade = "Pessoas"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-209"
+chave = "IND-209-estudo"
+rotulo = "Estudantes que estudam em outro município (%)"
+categoria = "% dos estudantes que estudam em outro município"
+unidade = "% dos estudantes"
+agregacao = "media_ponderada"
+peso_implicito = "IND-209-estudo-n"
+nota_agregacao = "o peso de cada município é o total de estudantes (pessoas ÷ percentual), então a média é a soma das pessoas ÷ a soma dos estudantes, como manda a ficha"
+
+[[indicador]]
+id = "IND-210"
+rotulo = "Razão de mortalidade materna"
+categoria = "razão"
+unidade = "Óbitos maternos por 100 mil nascidos vivos"
+casas = 1
+agregacao = "media_ponderada"
+peso_sim = "nascidos"
+nota_agregacao = "os nascidos vivos do SINASC são os mesmos com que a planilha calculou a razão de cada município, então a média é a soma dos óbitos maternos ÷ a soma dos nascidos vivos, como manda a ficha"
+
+[[indicador]]
+id = "IND-211"
+chave = "IND-211-obitos"
+rotulo = "Óbitos infantis indígenas"
+categoria = "óbitos infantis indígenas"
+unidade = "Nº de óbitos"
+agregacao = "soma"
+cobertura_minima = 0
+nota_agregacao = "a fonte só traz os municípios com nascido vivo ou óbito infantil indígena (cerca de metade dos da região)"
+
+[[indicador]]
+id = "IND-211"
+rotulo = "Mortalidade infantil indígena"
+categoria = "taxa"
+unidade = "Óbitos por mil nascidos vivos indígenas"
+casas = 1
+agregacao = "razao_totais"
+numerador = "IND-211-obitos"
+peso_coluna = "Taxa de mortalidade infantil indígena (por mil nascidos vivos indígenas) — nascidos vivos indígenas"
+fator = 1000
+cobertura_minima = 0
+nota_agregacao = "a fonte só traz os municípios com nascido vivo ou óbito infantil indígena (cerca de metade dos da região), por isso sem cobertura mínima"
+
+[[indicador]]
+id = "IND-212"
+chave = "IND-212-casos"
+rotulo = "Casos novos de tuberculose"
+categoria = "casos novos"
+unidade = "Nº de casos"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-212"
+rotulo = "Incidência de tuberculose"
+categoria = "taxa"
+unidade = "Casos por 100 mil habitantes"
+casas = 1
+agregacao = "razao_totais"
+numerador = "IND-212-casos"
+peso_ripsa = "pop"
+fator = 100000
+nota_agregacao = "a população da RIPSA é a que manda a ficha e a mesma com que a planilha calculou a taxa de cada município"
+
+[[indicador]]
+id = "IND-213"
+chave = "IND-213-casos"
+rotulo = "Casos novos de hanseníase"
+categoria = "casos novos"
+unidade = "Nº de casos"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-213"
+rotulo = "Detecção de hanseníase"
+categoria = "taxa"
+unidade = "Casos por 100 mil habitantes"
+casas = 1
+agregacao = "razao_totais"
+numerador = "IND-213-casos"
+peso_ripsa = "pop"
+fator = 100000
+nota_agregacao = "a população da RIPSA é a que manda a ficha e a mesma com que a planilha calculou a taxa de cada município"
+
+[[indicador]]
+id = "IND-214"
+chave = "IND-214-casos"
+rotulo = "Casos novos de leishmaniose visceral"
+categoria = "casos novos"
+unidade = "Nº de casos"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-214"
+rotulo = "Incidência de leishmaniose visceral"
+categoria = "taxa"
+unidade = "Casos por 100 mil habitantes"
+casas = 1
+agregacao = "razao_totais"
+numerador = "IND-214-casos"
+peso_ripsa = "pop"
+fator = 100000
+nota_agregacao = "a população da RIPSA é a que manda a ficha e a mesma com que a planilha calculou a taxa de cada município"
+
+[[indicador]]
+id = "IND-215"
+chave = "IND-215-casos"
+rotulo = "Casos novos de leishmaniose tegumentar"
+categoria = "casos novos"
+unidade = "Nº de casos"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-215"
+rotulo = "Detecção de leishmaniose tegumentar"
+categoria = "taxa"
+unidade = "Casos por 100 mil habitantes"
+casas = 1
+agregacao = "razao_totais"
+numerador = "IND-215-casos"
+peso_ripsa = "pop"
+fator = 100000
+nota_agregacao = "a população da RIPSA é a que manda a ficha e a mesma com que a planilha calculou a taxa de cada município"
+
+[[indicador]]
+id = "IND-216"
+chave = "IND-216-casos"
+rotulo = "Casos de doença de Chagas aguda"
+categoria = "casos confirmados"
+unidade = "Nº de casos"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-216"
+rotulo = "Incidência de doença de Chagas aguda"
+categoria = "taxa"
+unidade = "Casos por 100 mil habitantes"
+casas = 2
+agregacao = "razao_totais"
+numerador = "IND-216-casos"
+peso_ripsa = "pop"
+fator = 100000
+nota_agregacao = "a população da RIPSA é a que manda a ficha e a mesma com que a planilha calculou a taxa de cada município"
+
+[[indicador]]
+id = "IND-217"
+chave = "IND-217-internacoes"
+rotulo = "Internações por doenças respiratórias (SUS)"
+categoria = "internações"
+unidade = "Nº de internações"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-217"
+rotulo = "Internações por doenças respiratórias por habitante"
+categoria = "taxa"
+unidade = "Internações por 100 mil habitantes"
+casas = 1
+agregacao = "razao_totais"
+numerador = "IND-217-internacoes"
+peso_ripsa = "pop"
+fator = 100000
+nota_agregacao = "a população da RIPSA é a que manda a ficha e a mesma com que a planilha calculou a taxa de cada município"
+
+[[indicador]]
+id = "IND-218"
+rotulo = "Cobertura potencial da Atenção Primária à Saúde"
+categoria = "cobertura (%)"
+unidade = "%"
+agregacao = "media_ponderada"
+peso_coluna = "Cobertura potencial da Atenção Primária à Saúde (%) — população de referência"
+nota_agregacao = "ponderar pela população de referência de cada município é somar a capacidade das equipes e a população e dividir, como manda a ficha; no município, a cobertura passa de 100% quando a capacidade das equipes supera a população"
+
+[[indicador]]
+id = "IND-219"
+chave = "IND-219-caps"
+rotulo = "Centros de Atenção Psicossocial (CAPS) habilitados"
+categoria = "CAPS habilitados"
+unidade = "Nº de CAPS"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-219"
+rotulo = "Cobertura de Centros de Atenção Psicossocial (CAPS)"
+categoria = "cobertura"
+unidade = "CAPS por 100 mil habitantes"
+casas = 2
+agregacao = "media_ponderada"
+peso_ripsa = "pop"
+nota_agregacao = "a cobertura pesa cada tipo de CAPS (CAPS I conta 0,5; CAPS III, 1,5), então a Amazônia Legal sai da média das coberturas ponderada pela população da RIPSA, a mesma com que a planilha as calculou: dá a soma dos CAPS ponderados ÷ a soma da população, como manda a ficha"
+
+[[indicador]]
+id = "IND-220"
+chave = "IND-220-pref-total"
+rotulo = "Despesa das prefeituras com transporte"
+categoria = "prefeituras (R$)"
+unidade = "R$ (preços correntes)"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-220"
+rotulo = "Despesa das prefeituras com transporte por habitante"
+categoria = "prefeituras (R$ por habitante)"
+unidade = "R$ por habitante (preços correntes)"
+agregacao = "razao_totais"
+numerador = "IND-220-pref-total"
+peso_ripsa = "pop"
+nota_agregacao = "só entram a despesa e a população dos municípios que entregaram o anexo, como manda a ficha"
+
+[[indicador]]
+id = "IND-220"
+chave = "IND-220-gov-total"
+rotulo = "Despesa dos governos estaduais com transporte"
+categoria = "governo estadual (R$)"
+unidade = "R$ (preços correntes)"
+agregacao = "soma_estados"
+nota_agregacao = "soma dos 9 governos estaduais; o Maranhão entra inteiro, porque a despesa do estado não se separa por região"
+
+[[indicador]]
+id = "IND-220"
+chave = "IND-220-gov"
+rotulo = "Despesa dos governos estaduais com transporte por habitante"
+categoria = "governo estadual (R$ por habitante)"
+unidade = "R$ por habitante (preços correntes)"
+agregacao = "media_estados"
+peso_estados_implicito = "IND-220-gov-total"
+nota_agregacao = "o peso de cada estado é a população com que a planilha calculou o valor (despesa ÷ despesa por habitante), então a média é a soma das despesas ÷ a soma das populações, como manda a ficha"
+
+[[indicador]]
+id = "IND-221"
+chave = "IND-221-pref-total"
+rotulo = "Despesa das prefeituras com segurança pública"
+categoria = "prefeituras (R$)"
+unidade = "R$ (preços correntes)"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-221"
+rotulo = "Despesa das prefeituras com segurança pública por habitante"
+categoria = "prefeituras (R$ por habitante)"
+unidade = "R$ por habitante (preços correntes)"
+agregacao = "razao_totais"
+numerador = "IND-221-pref-total"
+peso_ripsa = "pop"
+nota_agregacao = "só entram a despesa e a população dos municípios que entregaram o anexo, como manda a ficha"
+
+[[indicador]]
+id = "IND-221"
+chave = "IND-221-gov-total"
+rotulo = "Despesa dos governos estaduais com segurança pública"
+categoria = "governo estadual (R$)"
+unidade = "R$ (preços correntes)"
+agregacao = "soma_estados"
+nota_agregacao = "soma dos 9 governos estaduais; o Maranhão entra inteiro, porque a despesa do estado não se separa por região"
+
+[[indicador]]
+id = "IND-221"
+chave = "IND-221-gov"
+rotulo = "Despesa dos governos estaduais com segurança pública por habitante"
+categoria = "governo estadual (R$ por habitante)"
+unidade = "R$ por habitante (preços correntes)"
+agregacao = "media_estados"
+peso_estados_implicito = "IND-221-gov-total"
+nota_agregacao = "o peso de cada estado é a população com que a planilha calculou o valor (despesa ÷ despesa por habitante), então a média é a soma das despesas ÷ a soma das populações, como manda a ficha"
+
+[[indicador]]
+id = "IND-222"
+rotulo = "Carga aérea movimentada"
+categoria = "Total"
+unidade = "t"
+agregacao = "soma"
+cobertura_minima = 0
+vazio_zero = true
+nota_agregacao = "a planilha deixa vazio o município sem movimentação de carga aérea"
+
+[[indicador]]
+id = "IND-222"
+chave = "IND-222-domestica"
+rotulo = "Carga aérea movimentada em voos domésticos"
+categoria = "Doméstica"
+unidade = "t"
+agregacao = "soma"
+cobertura_minima = 0
+vazio_zero = true
+nota_agregacao = "a planilha deixa vazio o município sem movimentação de carga aérea"
+
+[[indicador]]
+id = "IND-222"
+chave = "IND-222-internacional"
+rotulo = "Carga aérea movimentada em voos internacionais"
+categoria = "Internacional"
+unidade = "t"
+agregacao = "soma"
+cobertura_minima = 0
+vazio_zero = true
+nota_agregacao = "a planilha deixa vazios o município e o estado sem movimentação de carga aérea internacional, que contam como zero"
+
+[[indicador]]
+id = "IND-223"
+chave = "IND-223-metropoles-pop"
+rotulo = "População em metrópoles (REGIC)"
+categoria = "população em metrópoles"
+unidade = "Pessoas"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-223"
+chave = "IND-223-metropoles"
+rotulo = "População em metrópoles (REGIC, %)"
+categoria = "% da população em metrópoles"
+unidade = "% da população"
+agregacao = "razao_totais"
+numerador = "IND-223-metropoles-pop"
+peso_censo = "pop_total"
+fator = 100
+nota_agregacao = "a população total é a do Censo 2022, a mesma que a planilha distribuiu pelos níveis"
+
+[[indicador]]
+id = "IND-223"
+chave = "IND-223-capitais-pop"
+rotulo = "População em capitais regionais (REGIC)"
+categoria = "população em capitais regionais"
+unidade = "Pessoas"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-223"
+chave = "IND-223-capitais"
+rotulo = "População em capitais regionais (REGIC, %)"
+categoria = "% da população em capitais regionais"
+unidade = "% da população"
+agregacao = "razao_totais"
+numerador = "IND-223-capitais-pop"
+peso_censo = "pop_total"
+fator = 100
+nota_agregacao = "a população total é a do Censo 2022, a mesma que a planilha distribuiu pelos níveis"
+
+[[indicador]]
+id = "IND-223"
+chave = "IND-223-subregionais-pop"
+rotulo = "População em centros sub-regionais (REGIC)"
+categoria = "população em centros sub-regionais"
+unidade = "Pessoas"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-223"
+chave = "IND-223-subregionais"
+rotulo = "População em centros sub-regionais (REGIC, %)"
+categoria = "% da população em centros sub-regionais"
+unidade = "% da população"
+agregacao = "razao_totais"
+numerador = "IND-223-subregionais-pop"
+peso_censo = "pop_total"
+fator = 100
+nota_agregacao = "a população total é a do Censo 2022, a mesma que a planilha distribuiu pelos níveis"
+
+[[indicador]]
+id = "IND-223"
+chave = "IND-223-zona-pop"
+rotulo = "População em centros de zona (REGIC)"
+categoria = "população em centros de zona"
+unidade = "Pessoas"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-223"
+chave = "IND-223-zona"
+rotulo = "População em centros de zona (REGIC, %)"
+categoria = "% da população em centros de zona"
+unidade = "% da população"
+agregacao = "razao_totais"
+numerador = "IND-223-zona-pop"
+peso_censo = "pop_total"
+fator = 100
+nota_agregacao = "a população total é a do Censo 2022, a mesma que a planilha distribuiu pelos níveis"
+
+[[indicador]]
+id = "IND-223"
+chave = "IND-223-locais-pop"
+rotulo = "População em centros locais (REGIC)"
+categoria = "população em centros locais"
+unidade = "Pessoas"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-223"
+chave = "IND-223-locais"
+rotulo = "População em centros locais (REGIC, %)"
+categoria = "% da população em centros locais"
+unidade = "% da população"
+agregacao = "razao_totais"
+numerador = "IND-223-locais-pop"
+peso_censo = "pop_total"
+fator = 100
+nota_agregacao = "a população total é a do Censo 2022, a mesma que a planilha distribuiu pelos níveis"
+
+[[indicador]]
+id = "IND-224"
+rotulo = "Jovens de 15 a 24 anos que não estudam nem trabalham"
+unidade = "% dos jovens de 15 a 24 anos"
+agregacao = "media_estados"
+peso_estados = "IND-001"
+nota_agregacao = "a ficha manda ponderar pela população de 15 a 24 anos, que a planilha não traz por estado; a população total faz as vezes dela"
+
+[[indicador]]
+id = "IND-225"
+chave = "IND-225-educacao-indigena"
+rotulo = "Matrículas da educação escolar indígena"
+categoria = "matrículas da educação indígena"
+unidade = "Nº de matrículas"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-225"
+chave = "IND-225-estudantes"
+rotulo = "Matrículas de estudantes indígenas"
+categoria = "matrículas de estudantes indígenas"
+unidade = "Nº de matrículas"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-225"
+rotulo = "Estudantes indígenas no total de matrículas"
+categoria = "% de estudantes indígenas no total de matrículas"
+unidade = "% das matrículas"
+agregacao = "razao_totais"
+numerador = "IND-225-estudantes"
+peso = "IND-029-mat"
+fator = 100
+nota_agregacao = "o total de matrículas é o da educação básica (IND-029), o mesmo com que a planilha calculou o percentual de cada município"
+
+[[indicador]]
+id = "IND-226"
+chave = "IND-226-registros"
+rotulo = "Registros de subtração de crianças e adolescentes"
+categoria = "registros, vítimas de 0 a 17 anos"
+unidade = "Nº de registros"
+agregacao = "soma_estados"
+nota_agregacao = "soma dos 9 estados; o Maranhão entra inteiro, porque o dado não separa a parte da região"
+
+[[indicador]]
+id = "IND-226"
+rotulo = "Registros de subtração de crianças e adolescentes por habitante de 0 a 17 anos"
+categoria = "taxa por 100 mil pessoas de 0 a 17 anos"
+unidade = "Registros por 100 mil pessoas de 0 a 17 anos"
+casas = 1
+agregacao = "media_estados"
+peso_estados_implicito = "IND-226-registros"
+nota_agregacao = "o peso de cada estado é a população de 0 a 17 anos implícita na taxa publicada (registros ÷ taxa), como manda a ficha"
+
+[[indicador]]
+id = "IND-227"
+chave = "IND-227-registros"
+rotulo = "Registros de exploração sexual de crianças e adolescentes"
+categoria = "registros, vítimas de 0 a 17 anos"
+unidade = "Nº de registros"
+agregacao = "soma_estados"
+nota_agregacao = "soma dos 9 estados; o Maranhão entra inteiro, porque o dado não separa a parte da região"
+
+[[indicador]]
+id = "IND-227"
+rotulo = "Registros de exploração sexual de crianças e adolescentes por habitante de 0 a 17 anos"
+categoria = "taxa por 100 mil pessoas de 0 a 17 anos"
+unidade = "Registros por 100 mil pessoas de 0 a 17 anos"
+casas = 1
+agregacao = "media_estados"
+peso_estados_implicito = "IND-227-registros"
+nota_agregacao = "o peso de cada estado é a população de 0 a 17 anos implícita na taxa publicada (registros ÷ taxa), como manda a ficha"
+
+[[indicador]]
+id = "IND-228"
+chave = "IND-228-notificacoes"
+rotulo = "Notificações de violência interpessoal e autoprovocada"
+categoria = "notificações"
+unidade = "Nº de notificações"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-228"
+rotulo = "Notificações de violência interpessoal e autoprovocada por habitante"
+categoria = "taxa"
+unidade = "Notificações por 100 mil habitantes"
+casas = 1
+agregacao = "razao_totais"
+numerador = "IND-228-notificacoes"
+peso_ripsa = "pop"
+fator = 100000
+nota_agregacao = "a população da RIPSA é a que manda a ficha e a mesma com que a planilha calculou a taxa de cada município"
+
+[[indicador]]
+id = "IND-228"
+chave = "IND-228-sexual-notificacoes"
+rotulo = "Notificações de violência sexual"
+categoria = "notificações de violência sexual"
+unidade = "Nº de notificações"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-228"
+chave = "IND-228-sexual"
+rotulo = "Notificações de violência sexual por habitante"
+categoria = "taxa de violência sexual"
+unidade = "Notificações por 100 mil habitantes"
+casas = 1
+agregacao = "razao_totais"
+numerador = "IND-228-sexual-notificacoes"
+peso_ripsa = "pop"
+fator = 100000
+nota_agregacao = "a população da RIPSA é a que manda a ficha e a mesma com que a planilha calculou a taxa de cada município"
+
+# Quociente locacional: o QL da região é recalculado com os totais (ficha). A soma dos municípios não serve, porque o
+# sigilo esconde seções nos municípios pequenos; o QL de cada estado ponderado pelos assalariados dele (IND-021) é a
+# mesma conta com os totais estaduais e reproduz o valor publicado do Norte. A seção U (organismos internacionais) fica
+# fora: falta o valor de vários estados.
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-A"
+rotulo = "Quociente locacional do emprego: agropecuária, produção florestal e pesca"
+categoria = "A Agricultura, pecuária, produção florestal, pesca e aquicultura"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo)"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-B"
+rotulo = "Quociente locacional do emprego: indústrias extrativas"
+categoria = "B Indústrias extrativas"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "publicado"
+nota_agregacao = "a planilha não traz o QL de Acre, Roraima e Maranhão (e, em 2024, de Rondônia) nesta seção, e sem eles o QL da região não se recalcula"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-C"
+rotulo = "Quociente locacional do emprego: indústrias de transformação"
+categoria = "C Indústrias de transformação"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo)"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-D"
+rotulo = "Quociente locacional do emprego: eletricidade e gás"
+categoria = "D Eletricidade e gás"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "publicado"
+nota_agregacao = "a planilha não traz o QL de Amapá e Mato Grosso nesta seção (nem o de Roraima em 2022 e 2024 e o do Acre em 2023), e sem eles o QL da região não se recalcula"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-E"
+rotulo = "Quociente locacional do emprego: água, esgoto e resíduos"
+categoria = "E Água, esgoto, atividades de gestão de resíduos e descontaminação"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo); só 2024, porque a planilha não traz Rondônia e Acre em 2022 e 2023"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-F"
+rotulo = "Quociente locacional do emprego: construção"
+categoria = "F Construção"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo)"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-G"
+rotulo = "Quociente locacional do emprego: comércio e reparação de veículos"
+categoria = "G Comércio; reparação de veículos automotores e motocicletas"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo)"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-H"
+rotulo = "Quociente locacional do emprego: transporte, armazenagem e correio"
+categoria = "H Transporte, armazenagem e correio"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo)"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-I"
+rotulo = "Quociente locacional do emprego: alojamento e alimentação"
+categoria = "I Alojamento e alimentação"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo)"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-J"
+rotulo = "Quociente locacional do emprego: informação e comunicação"
+categoria = "J Informação e comunicação"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo)"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-K"
+rotulo = "Quociente locacional do emprego: atividades financeiras e seguros"
+categoria = "K Atividades financeiras, de seguros e serviços relacionados"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo)"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-L"
+rotulo = "Quociente locacional do emprego: atividades imobiliárias"
+categoria = "L Atividades imobiliárias"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo)"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-M"
+rotulo = "Quociente locacional do emprego: atividades profissionais, científicas e técnicas"
+categoria = "M Atividades profissionais, científicas e técnicas"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo)"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-N"
+rotulo = "Quociente locacional do emprego: atividades administrativas"
+categoria = "N Atividades administrativas e serviços complementares"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo)"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-O"
+rotulo = "Quociente locacional do emprego: administração pública"
+categoria = "O Administração pública, defesa e seguridade social"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo)"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-P"
+rotulo = "Quociente locacional do emprego: educação"
+categoria = "P Educação"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo)"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-Q"
+rotulo = "Quociente locacional do emprego: saúde humana e serviços sociais"
+categoria = "Q Saúde humana e serviços sociais"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo)"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-R"
+rotulo = "Quociente locacional do emprego: artes, cultura, esporte e recreação"
+categoria = "R Artes, cultura, esporte e recreação"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo)"
+
+[[indicador]]
+id = "IND-229"
+chave = "IND-229-S"
+rotulo = "Quociente locacional do emprego: outras atividades de serviços"
+categoria = "S Outras atividades de serviços"
+unidade = "Índice (Brasil = 1)"
+casas = 2
+agregacao = "media_estados"
+peso_estados = "IND-021"
+nota_agregacao = "o QL de cada estado ponderado pelos assalariados dele é o QL recalculado com os totais, como manda a ficha (a soma dos municípios fica abaixo do total por causa do sigilo)"
+
+[[indicador]]
+id = "IND-230"
+rotulo = "Grau de abertura comercial"
+categoria = "grau de abertura (% do PIB)"
+unidade = "% do PIB"
+agregacao = "media_ponderada"
+peso = "IND-068"
+nota_agregacao = "ponderar pelo PIB de cada município é somar o comércio exterior e o PIB e dividir, como manda a ficha (a taxa de câmbio do ano é a mesma para todos); grau de abertura só até 2023, último ano do PIB dos Municípios"
+
+[[indicador]]
+id = "IND-230"
+chave = "IND-230-exportacoes"
+rotulo = "Exportações"
+categoria = "exportações (US$ FOB)"
+unidade = "US$ FOB"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-230"
+chave = "IND-230-importacoes"
+rotulo = "Importações"
+categoria = "importações (US$ FOB)"
+unidade = "US$ FOB"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-230"
+chave = "IND-230-municipios"
+rotulo = "Municípios com comércio exterior"
+categoria = "municípios com exportação ou importação (nº)"
+unidade = "Nº de municípios com exportação ou importação"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-230"
+chave = "IND-230-municipios-pct"
+rotulo = "Municípios com comércio exterior (%)"
+categoria = "% de municípios com exportação ou importação"
+unidade = "% dos municípios"
+agregacao = "razao_totais"
+numerador = "IND-230-municipios"
+peso = "municipios"
+fator = 100
+nota_agregacao = "municípios com exportação ou importação ÷ total de municípios da região, como manda a ficha"
+
+[[indicador]]
+id = "IND-231"
+chave = "IND-231-area"
+rotulo = "Área de vegetação secundária"
+categoria = "área de vegetação secundária (ha)"
+unidade = "ha"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-231"
+chave = "IND-231-recuperacao"
+rotulo = "Área em recuperação para vegetação secundária no ano"
+categoria = "área em recuperação para vegetação secundária no ano (ha)"
+unidade = "ha"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-231"
+rotulo = "Vegetação secundária no território"
+categoria = "% do território com vegetação secundária"
+unidade = "% do território"
+agregacao = "media_ponderada"
+peso_implicito = "IND-231-area"
+nota_agregacao = "o peso de cada município é a área total que a planilha usou (área de vegetação secundária ÷ percentual), então a média é a soma das áreas de vegetação secundária ÷ a soma das áreas totais, como manda a ficha"
+
+[[indicador]]
+id = "IND-232"
+chave = "IND-232-acessos"
+rotulo = "Acessos de banda larga fixa"
+categoria = "acessos em serviço em dezembro"
+unidade = "Nº de acessos"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-232"
+rotulo = "Densidade de banda larga fixa"
+categoria = "densidade (acessos por 100 habitantes)"
+unidade = "Acessos por 100 habitantes"
+casas = 1
+agregacao = "razao_totais"
+numerador = "IND-232-acessos"
+peso_ripsa = "pop"
+fator = 100
+nota_agregacao = "a população da RIPSA é a que manda a ficha e a mesma com que a planilha calculou a densidade de cada município"
+
+[[indicador]]
+id = "IND-233"
+chave = "IND-233-internacoes"
+rotulo = "Internações por condições sensíveis à atenção primária (ICSAP)"
+categoria = "internações por ICSAP"
+unidade = "Nº de internações"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-233"
+rotulo = "Internações por condições sensíveis à atenção primária por habitante"
+categoria = "taxa por 10 mil habitantes"
+unidade = "Internações por 10 mil habitantes"
+casas = 1
+agregacao = "razao_totais"
+numerador = "IND-233-internacoes"
+peso_ripsa = "pop"
+fator = 10000
+nota_agregacao = "a população da RIPSA é a que manda a ficha e a mesma com que a planilha calculou a taxa de cada município"
+
+[[indicador]]
+id = "IND-233"
+chave = "IND-233-pct"
+rotulo = "Internações por condições sensíveis à atenção primária (% das internações)"
+categoria = "% das internações, excluídos os partos"
+unidade = "% das internações, exceto partos"
+agregacao = "media_ponderada"
+peso_implicito = "IND-233-internacoes"
+nota_agregacao = "o peso de cada município é o total de internações sem os partos (ICSAP ÷ percentual), então a média é a soma das ICSAP ÷ a soma das internações sem partos, como manda a ficha"
+
+[[indicador]]
+id = "IND-234"
+chave = "IND-234-outro-municipio-n"
+rotulo = "Internações de residentes em outro município"
+categoria = "internações em outro município"
+unidade = "Nº de internações"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-234"
+rotulo = "Internações de residentes em outro município (%)"
+categoria = "% em outro município"
+unidade = "% das internações de residentes"
+agregacao = "razao_totais"
+numerador = "IND-234-outro-municipio-n"
+peso_coluna = "Internações de residentes realizadas fora do município de residência — internações de residentes"
+fator = 100
+nota_agregacao = "soma das internações em outro município ÷ soma das internações de residentes, como manda a ficha; na região, conta também quem foi internado em outro município da própria região"
+
+[[indicador]]
+id = "IND-234"
+chave = "IND-234-outra-uf-n"
+rotulo = "Internações de residentes em outra UF"
+categoria = "internações em outra UF"
+unidade = "Nº de internações"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-234"
+chave = "IND-234-outra-uf"
+rotulo = "Internações de residentes em outra UF (%)"
+categoria = "% em outra UF"
+unidade = "% das internações de residentes"
+agregacao = "razao_totais"
+numerador = "IND-234-outra-uf-n"
+peso_coluna = "Internações de residentes realizadas fora do município de residência — internações de residentes"
+fator = 100
+nota_agregacao = "soma das internações em outra UF ÷ soma das internações de residentes, como manda a ficha; na região, conta também quem foi internado em outro estado da própria região"
+
+[[indicador]]
+id = "IND-235"
+chave = "IND-235-pref-pactuado"
+rotulo = "Transferências voluntárias da União às prefeituras: valor pactuado"
+categoria = "prefeituras (valor pactuado, R$)"
+unidade = "R$ (preços correntes)"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-235"
+chave = "IND-235-pref-liberado"
+rotulo = "Transferências voluntárias da União às prefeituras: valor liberado"
+categoria = "prefeituras (valor liberado, R$)"
+unidade = "R$ (preços correntes)"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-235"
+rotulo = "Transferências voluntárias da União às prefeituras: percentual liberado"
+categoria = "prefeituras (%)"
+unidade = "% do valor pactuado"
+agregacao = "razao_totais"
+numerador = "IND-235-pref-liberado"
+peso = "IND-235-pref-pactuado"
+fator = 100
+nota_agregacao = "soma do valor liberado ÷ soma do valor pactuado, como manda a ficha; município sem instrumento iniciado no ano não tem percentual"
+
+[[indicador]]
+id = "IND-235"
+chave = "IND-235-gov-pactuado"
+rotulo = "Transferências voluntárias da União aos governos estaduais: valor pactuado"
+categoria = "governo estadual (valor pactuado, R$)"
+unidade = "R$ (preços correntes)"
+agregacao = "soma_estados"
+nota_agregacao = "soma dos 9 governos estaduais; o Maranhão entra inteiro, porque o dado do estado não se separa por região"
+
+[[indicador]]
+id = "IND-235"
+chave = "IND-235-gov-liberado"
+rotulo = "Transferências voluntárias da União aos governos estaduais: valor liberado"
+categoria = "governo estadual (valor liberado, R$)"
+unidade = "R$ (preços correntes)"
+agregacao = "soma_estados"
+nota_agregacao = "soma dos 9 governos estaduais; o Maranhão entra inteiro, porque o dado do estado não se separa por região"
+
+[[indicador]]
+id = "IND-235"
+chave = "IND-235-gov"
+rotulo = "Transferências voluntárias da União aos governos estaduais: percentual liberado"
+categoria = "governo estadual (%)"
+unidade = "% do valor pactuado"
+agregacao = "media_estados"
+peso_estados = "IND-235-gov-pactuado"
+nota_agregacao = "ponderar pelo valor pactuado de cada estado é somar o liberado e o pactuado e dividir, como manda a ficha"
+
+[[indicador]]
+id = "IND-236"
+chave = "IND-236-escolas"
+rotulo = "Escolas públicas em atividade"
+categoria = "escolas públicas em atividade"
+unidade = "Nº de escolas"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-236"
+rotulo = "Escolas públicas com internet"
+categoria = "% com internet"
+unidade = "% das escolas públicas"
+agregacao = "media_ponderada"
+peso = "IND-236-escolas"
+nota_agregacao = "ponderar pelas escolas em atividade de cada município é somar as escolas com acesso e dividir pelo total, como manda a ficha"
+
+[[indicador]]
+id = "IND-236"
+chave = "IND-236-banda-larga"
+rotulo = "Escolas públicas com internet banda larga"
+categoria = "% com internet banda larga"
+unidade = "% das escolas públicas"
+agregacao = "media_ponderada"
+peso = "IND-236-escolas"
+nota_agregacao = "ponderar pelas escolas em atividade de cada município é somar as escolas com acesso e dividir pelo total, como manda a ficha"
+
+[[indicador]]
+id = "IND-236"
+chave = "IND-236-alunos"
+rotulo = "Escolas públicas com internet para uso dos alunos"
+categoria = "% com internet para uso dos alunos"
+unidade = "% das escolas públicas"
+agregacao = "media_ponderada"
+peso = "IND-236-escolas"
+nota_agregacao = "ponderar pelas escolas em atividade de cada município é somar as escolas com acesso e dividir pelo total, como manda a ficha"
+
+[[indicador]]
+id = "IND-236"
+chave = "IND-236-ensino"
+rotulo = "Escolas públicas com internet para ensino e aprendizagem"
+categoria = "% com internet para ensino e aprendizagem"
+unidade = "% das escolas públicas"
+agregacao = "media_ponderada"
+peso = "IND-236-escolas"
+nota_agregacao = "ponderar pelas escolas em atividade de cada município é somar as escolas com acesso e dividir pelo total, como manda a ficha"
+
+[[indicador]]
+id = "IND-237"
+chave = "IND-237-vab"
+rotulo = "Valor adicionado bruto da indústria de transformação"
+categoria = "valor adicionado bruto a preços correntes (R$ milhões)"
+unidade = "R$ (preços correntes)"
+escala = 1000000
+agregacao = "soma_estados"
+nota_agregacao = "soma dos 9 estados, como manda a ficha; o Maranhão entra inteiro"
+
+[[indicador]]
+id = "IND-237"
+rotulo = "Crescimento real do valor adicionado da indústria de transformação"
+categoria = "taxa de crescimento real (% ao ano)"
+unidade = "% ao ano"
+agregacao = "media_estados"
+peso_estados = "IND-237-vab"
+peso_estados_ano_anterior = true
+sem_variacao = "é uma taxa de um ano sobre o anterior: a diferença entre as taxas de dois anos não mede o crescimento acumulado no período"
+nota_agregacao = "ponderar a taxa de cada estado pelo VAB corrente do ano anterior é somar os VAB a preços do ano anterior e dividir pela soma dos VAB do ano anterior, como manda a ficha; 2015 fica sem valor, porque a planilha não traz o VAB de 2014"
+
+[[indicador]]
+id = "IND-237"
+chave = "IND-237-participacao"
+rotulo = "Participação da indústria de transformação no valor adicionado"
+categoria = "participação no valor adicionado bruto total (%)"
+unidade = "% do valor adicionado bruto total"
+agregacao = "media_estados"
+peso_estados_implicito = "IND-237-vab"
+nota_agregacao = "o peso de cada estado é o VAB total implícito na participação (VAB da indústria de transformação ÷ participação), então a média é a soma dos VAB da indústria ÷ a soma dos VAB totais"
+
+[[indicador]]
+id = "IND-238"
+rotulo = "Produtividade do trabalho na indústria de transformação"
+categoria = "indústria de transformação (R$ mil por pessoa ocupada)"
+unidade = "R$ por pessoa ocupada (preços correntes)"
+escala = 1000
+agregacao = "media_estados"
+peso_estados = "IND-238-pessoal"
+nota_agregacao = "ponderar pelo pessoal ocupado de cada estado é somar o valor da transformação industrial e o pessoal ocupado e dividir, como manda a ficha"
+
+[[indicador]]
+id = "IND-238"
+chave = "IND-238-geral"
+rotulo = "Produtividade do trabalho na indústria geral (extrativa e de transformação)"
+categoria = "indústria geral, extrativa e de transformação (R$ mil por pessoa ocupada)"
+unidade = "R$ por pessoa ocupada (preços correntes)"
+escala = 1000
+agregacao = "publicado"
+nota_agregacao = "a planilha não traz o valor da transformação industrial e o pessoal ocupado da indústria geral por estado"
+
+[[indicador]]
+id = "IND-238"
+chave = "IND-238-pessoal"
+rotulo = "Pessoal ocupado na indústria de transformação"
+categoria = "pessoal ocupado na indústria de transformação em 31/12"
+unidade = "Pessoas"
+agregacao = "soma_estados"
+nota_agregacao = "soma dos 9 estados, como manda a ficha; o Maranhão entra inteiro"
+
+[[indicador]]
+id = "IND-238"
+chave = "IND-238-vti"
+rotulo = "Valor da transformação industrial da indústria de transformação"
+categoria = "valor da transformação industrial da indústria de transformação (R$ mil)"
+unidade = "R$ (preços correntes)"
+escala = 1000
+agregacao = "soma_estados"
+nota_agregacao = "soma dos 9 estados, como manda a ficha; o Maranhão entra inteiro"
+
+[[indicador]]
+id = "IND-239"
+chave = "IND-239-pref-total"
+rotulo = "Investimento das prefeituras"
+categoria = "prefeituras (R$)"
+unidade = "R$ (preços correntes)"
+agregacao = "soma"
+
+[[indicador]]
+id = "IND-239"
+rotulo = "Investimento das prefeituras por habitante"
+categoria = "prefeituras (R$ por habitante)"
+unidade = "R$ por habitante (preços correntes)"
+agregacao = "razao_totais"
+numerador = "IND-239-pref-total"
+peso_ripsa = "pop"
+nota_agregacao = "só entram o investimento e a população dos municípios que entregaram o anexo, como manda a ficha"
+
+[[indicador]]
+id = "IND-239"
+chave = "IND-239-gov-total"
+rotulo = "Investimento dos governos estaduais"
+categoria = "governo estadual (R$)"
+unidade = "R$ (preços correntes)"
+agregacao = "soma_estados"
+nota_agregacao = "soma dos 9 governos estaduais; o Maranhão entra inteiro, porque o investimento do estado não se separa por região"
+
+[[indicador]]
+id = "IND-239"
+chave = "IND-239-gov"
+rotulo = "Investimento dos governos estaduais por habitante"
+categoria = "governo estadual (R$ por habitante)"
+unidade = "R$ por habitante (preços correntes)"
+agregacao = "media_estados"
+peso_estados_implicito = "IND-239-gov-total"
+nota_agregacao = "o peso de cada estado é a população com que a planilha calculou o valor (investimento ÷ investimento por habitante), então a média é a soma dos investimentos ÷ a soma das populações, como manda a ficha"
+
+[[indicador]]
+id = "IND-240"
+rotulo = "Execução orçamentária das prefeituras (sobre a dotação atualizada)"
+categoria = "prefeituras (liquidado ÷ dotação atualizada)"
+unidade = "% da dotação atualizada"
+agregacao = "publicado"
+nota_agregacao = "a planilha não traz o liquidado e a dotação de cada município para somar"
+
+[[indicador]]
+id = "IND-240"
+chave = "IND-240-pref-inicial"
+rotulo = "Execução orçamentária das prefeituras (sobre a dotação inicial)"
+categoria = "prefeituras (liquidado ÷ dotação inicial)"
+unidade = "% da dotação inicial"
+agregacao = "publicado"
+nota_agregacao = "a planilha não traz o liquidado e a dotação de cada município para somar"
+
+[[indicador]]
+id = "IND-240"
+chave = "IND-240-gov"
+rotulo = "Execução orçamentária dos governos estaduais (sobre a dotação atualizada)"
+categoria = "governo estadual (liquidado ÷ dotação atualizada)"
+unidade = "% da dotação atualizada"
+agregacao = "publicado"
+nota_agregacao = "a planilha não traz o liquidado e a dotação de cada estado para somar"
+
+[[indicador]]
+id = "IND-240"
+chave = "IND-240-gov-inicial"
+rotulo = "Execução orçamentária dos governos estaduais (sobre a dotação inicial)"
+categoria = "governo estadual (liquidado ÷ dotação inicial)"
+unidade = "% da dotação inicial"
+agregacao = "publicado"
+nota_agregacao = "a planilha não traz o liquidado e a dotação de cada estado para somar"
+
+# AdaptaBrasil: a ficha manda não calcular a Amazônia Legal (índice composto, sem regra de agregação publicada), e a
+# fonte não publica o Brasil
+[[indicador]]
+id = "IND-241"
+rotulo = "Risco para inundações, enxurradas e alagamentos (AdaptaBrasil)"
+categoria = "risco para inundações, enxurradas e alagamentos (2015, de 0 a 1)"
+unidade = "Índice (0 a 1)"
+casas = 2
+agregacao = "publicado"
+nota_agregacao = "índice composto, sem regra de agregação publicada; a ficha manda usar a distribuição dos municípios ou os valores dos estados"
+
+[[indicador]]
+id = "IND-241"
+chave = "IND-241-vuln-inundacoes"
+rotulo = "Vulnerabilidade a inundações, enxurradas e alagamentos (AdaptaBrasil)"
+categoria = "vulnerabilidade a inundações, enxurradas e alagamentos (2015, de 0 a 1)"
+unidade = "Índice (0 a 1)"
+casas = 2
+agregacao = "publicado"
+nota_agregacao = "índice composto, sem regra de agregação publicada; a ficha manda usar a distribuição dos municípios ou os valores dos estados"
+
+[[indicador]]
+id = "IND-241"
+chave = "IND-241-risco-deslizamento"
+rotulo = "Risco para deslizamento de terra (AdaptaBrasil)"
+categoria = "risco para deslizamento de terra (2015, de 0 a 1)"
+unidade = "Índice (0 a 1)"
+casas = 2
+agregacao = "publicado"
+nota_agregacao = "índice composto, sem regra de agregação publicada; a ficha manda usar a distribuição dos municípios ou os valores dos estados"
+
+[[indicador]]
+id = "IND-241"
+chave = "IND-241-vuln-deslizamento"
+rotulo = "Vulnerabilidade a deslizamento de terra (AdaptaBrasil)"
+categoria = "vulnerabilidade a deslizamento de terra (2015, de 0 a 1)"
+unidade = "Índice (0 a 1)"
+casas = 2
+agregacao = "publicado"
+nota_agregacao = "índice composto, sem regra de agregação publicada; a ficha manda usar a distribuição dos municípios ou os valores dos estados"
+
+[[indicador]]
+id = "IND-241"
+chave = "IND-241-risco-hidrico"
+rotulo = "Risco de impacto do estresse hídrico (AdaptaBrasil)"
+categoria = "risco de impacto do estresse hídrico (2020, de 0 a 1)"
+unidade = "Índice (0 a 1)"
+casas = 2
+agregacao = "publicado"
+nota_agregacao = "índice composto, sem regra de agregação publicada; a ficha manda usar a distribuição dos municípios ou os valores dos estados"
+
+[[indicador]]
+id = "IND-241"
+chave = "IND-241-vuln-hidrico"
+rotulo = "Vulnerabilidade ao estresse hídrico (AdaptaBrasil)"
+categoria = "vulnerabilidade ao estresse hídrico (2020, de 0 a 1)"
+unidade = "Índice (0 a 1)"
+casas = 2
+agregacao = "publicado"
+nota_agregacao = "índice composto, sem regra de agregação publicada; a ficha manda usar a distribuição dos municípios ou os valores dos estados"
+
+[[indicador]]
+# Censo Agropecuário 2017: só um ano
+id = "IND-130"
+rotulo = "Estabelecimentos agropecuários com assistência técnica (ATER)"
+unidade = "Nº de estabelecimentos"
+agregacao = "soma"
