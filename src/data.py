@@ -101,6 +101,8 @@ class Indicator:
     #                          com as referências como uma taxa
     sparse: bool = False     # a fonte só lista quem tem registro (`vazio_zero`): a maioria dos municípios vale zero
     year_source: tuple = ()  # (ano, rótulo, nota) do ano de outra fonte no meio da série (`fonte_ano`; ex.: Censo 2022)
+    binary: bool = False     # sim/não por município (só 0 e 1, ou só 0 e 100, em todos os anos): o nível municipal
+    #                          mostra "Sim"/"Não" no lugar de faixas, mediana e posição no ranking
 
     def ano(self, y) -> str:
         """Ano como exibido: o número, ou o rótulo do ano parcial ("set./2026")."""
@@ -193,14 +195,14 @@ class Indicator:
         return 1 if d * self.polarity > 0 else -1
 
 
-def make_indicator(f: dict) -> Indicator:
+def make_indicator(f: dict, binary: bool = False) -> Indicator:
     d = f["display"]
     return Indicator(f["id"], d["label"], d["unit"], d["format"], d["decimals"], d["scale"], d["additive"],
                      d["log"], d["polarity"], f["axis"], d["icon"], f.get("aggregationApplied", ""),
                      tuple(sorted((int(a), t) for a, t in d.get("yearLabels", {}).items())),
                      d.get("noChange", ""), d.get("caveat", ""), bool(d.get("magnitude", d["additive"])),
                      bool(d.get("sparse", False)),
-                     (int(ys["ano"]), ys["rotulo"], ys["nota"]) if (ys := d.get("yearSource")) else ())
+                     (int(ys["ano"]), ys["rotulo"], ys["nota"]) if (ys := d.get("yearSource")) else (), binary)
 
 
 # --------------------------------------------------------------------------- #
@@ -254,7 +256,7 @@ def load() -> dict:
     OUTRA_FONTE.clear()
     OUTRA_FONTE.update({k: (int(y["ano"]), y["rotulo"], y["nota"])
                         for k, f in D["meta"].items() if (y := f["display"].get("yearSource"))})
-    return {**D, "registry": {k: make_indicator(f) for k, f in D["meta"].items()}}
+    return {**D, "registry": {k: make_indicator(f, k in D["sim_nao"]) for k, f in D["meta"].items()}}
 
 
 @st.cache_resource(show_spinner="Carregando bases…", max_entries=1)
@@ -297,6 +299,18 @@ def _load(versao: str) -> dict:
     g = m.groupby("uf", observed=True).al.agg(["sum", "count"])
     al_parcial = {str(u): (int(r["sum"]), int(r["count"])) for u, r in g.iterrows() if 0 < r["sum"] < r["count"]}
 
+    # indicadores sim/não por município (ex.: fibra óptica, Plano Diretor): só 0 e 1, ou só 0 e 100, em todos os anos
+    # (feito nos arrays do numpy: com pandas, a conta nos milhões de linhas levava ~25 s)
+    cats, codes, v = mun.ind.cat.categories, mun.ind.cat.codes.to_numpy(), mun.valor.to_numpy()
+    tem = ~np.isnan(v)
+
+    def onde(mask: np.ndarray) -> set[str]:  # indicadores com ao menos uma linha na máscara
+        return {str(c) for c in cats[np.unique(codes[mask])]}
+
+    fora_01 = onde(tem & (v != 0) & (v != 1))
+    fora_0100 = onde(tem & (v != 0) & (v != 100))
+    sim_nao = onde(v > 0) - (fora_01 & fora_0100)
+
     # população de referência (mediana dos anos disponíveis) → porte do município
     porte = None
     if POP_ID in registry:
@@ -323,6 +337,7 @@ def _load(versao: str) -> dict:
         "ufs": sorted(set(al_ufs) | est_ufs),
         "al_ufs": al_ufs,
         "al_parcial": al_parcial,
+        "sim_nao": sim_nao,
         # indicadores com valor da parcela do estado na Amazônia Legal (nível "Estado (parte AL)"); os publicados só
         # para o estado inteiro (ex.: IDHM) ficam de fora
         "al_parte_ind": {str(i) for i in long.loc[(long.nivel == PARTE_AL) & long.valor.notna(), "ind"].unique()},
@@ -457,6 +472,8 @@ def bands(values: pd.Series, k: int | None = None) -> pd.Series:
 
 def _bands(values: pd.Series, k: int | None = None) -> pd.Series:
     k = k or n_bands(len(values))
+    if values.nunique() <= k:  # poucos valores distintos (ex.: sim/não): uma faixa para cada valor, sem juntar nenhum
+        return values.rank(method="dense").astype(int) - 1
     top = values.value_counts().index[0]
     if k > 2 and values.nunique() > 2 and (values == top).mean() >= 1 / k and top in (values.min(), values.max()):
         tie = values == top

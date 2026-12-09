@@ -703,6 +703,10 @@ with T["Visão Geral"]:
             theme.title(f"{I.label} em {YEAR}: Brasil, Amazônia Legal e estados extremos",
                         "Este indicador só existe por estado (não há dado por município). Os quatro primeiros cartões "
                         f"são totais fixos; maior e menor estado saem dos {escopo('Estado', len(est_vg))}.")
+        elif len(muni) and charts.binario(muni):  # sim/não: os dois últimos cartões contam quem tem e quem não tem
+            theme.title(f"{I.label} em {YEAR}: Brasil, Amazônia Legal e municípios com e sem o item",
+                        f"Os quatro primeiros cartões são totais fixos; os dois últimos contam os "
+                        f"{escopo('Município', len(muni))}.")
         else:
             theme.title(f"{I.label} em {YEAR}: Brasil, Amazônia Legal e municípios extremos",
                         f"Os quatro primeiros cartões são totais fixos; maior e menor município saem dos "
@@ -749,9 +753,10 @@ with T["Visão Geral"]:
                 p, emp = data.position(uni.valor, v, 0)
                 return f"{'=' if emp > 1 else ''}{p}º entre os {len(uni):,} municípios {onde}".replace(",", ".")
 
-            c[4].markdown(theme.kpi("Maior município", I.fmt(top.valor), f"{top.label} · {posicao(top.valor)}", "▲", COR_MAIOR),
-                          unsafe_allow_html=True)
             n0 = int((muni.valor == 0).sum())
+            if not charts.binario(muni):  # no sim/não, "maior município" é um entre centenas empatados
+                c[4].markdown(theme.kpi("Maior município", I.fmt(top.valor), f"{top.label} · {posicao(top.valor)}", "▲",
+                                        COR_MAIOR), unsafe_allow_html=True)
             if charts.binario(muni):  # sim/não por município: o que importa é quantos têm o item
                 n1 = len(muni) - n0
                 c[4].markdown(theme.kpi("Municípios com o item", f"{n1:,}".replace(",", "."),
@@ -808,8 +813,10 @@ with T["Visão Geral"]:
         if not fmt.isna(var_al):
             partes.append(f"desde {y0}, ela variou {arrow(var_al)}")
         theme.como_ler("os cartões de Brasil e Amazônia Legal mostram os totais; o terceiro compara os dois; o quarto, "
-                       "quanto a Amazônia Legal mudou no período; os dois últimos, os extremos entre os "
-                       + ("estados filtrados." if SO_UF else "municípios filtrados (passe o mouse para ver a posição)."),
+                       "quanto a Amazônia Legal mudou no período; os dois últimos, "
+                       + ("os extremos entre os estados filtrados." if SO_UF else
+                          "quantos municípios filtrados têm e quantos não têm o item." if len(muni) and charts.binario(muni)
+                          else "os extremos entre os municípios filtrados (passe o mouse para ver a posição)."),
                        (" e ".join(partes) + ".") if partes else "")
 
         if SO_UF:
@@ -1537,9 +1544,11 @@ with T["Perfil do Território"]:
         with S["Municípios do estado"]:
             if S["Municípios do estado"].open:
                 md = data.snapshot(D, "Município", IND, YEAR, ufs=[uf_t])
+                sn_md = charts.sim_nao(I, "Município")  # sim/não: cor e cartões dizem quem tem e quem não tem
                 theme.title(f"{I.label} nos municípios de {sel}",
-                            f"{YEAR} · {len(md)} de {n_mun} municípios com dado · cor = faixa do município dentro do "
-                            "estado (grupos de tamanho parecido, do menor ao maior valor)")
+                            f"{YEAR} · {len(md)} de {n_mun} municípios com dado · "
+                            + ("cor = Sim ou Não" if sn_md else "cor = faixa do município dentro do estado (grupos de "
+                                                                "tamanho parecido, do menor ao maior valor)"))
                 if len(md) < 5:
                     st.info(f"{I.label} não tem dado municipal suficiente para {sel} em {YEAR}"
                             + (" (indicador só tem dado estadual)." if md.empty else "."))
@@ -1547,30 +1556,39 @@ with T["Perfil do Território"]:
                     mc, side = st.columns([2, 1])
                     with mc:
                         cores_m = ["Faixas (quintis)", "Contínua (log)" if I.log else "Contínua"]
-                        modo = st.radio("Escala de cores", cores_m, horizontal=True, key=state("w_tr_mode", cores_m[0], cores_m))
+                        modo = (cores_m[0] if sn_md else  # sim/não: só duas cores, sem escala a escolher
+                                st.radio("Escala de cores", cores_m, horizontal=True, key=state("w_tr_mode", cores_m[0], cores_m)))
                         plot(charts.choropleth(md, I, "Município", "faixas" if modo.startswith("Faixas") else "continua",
                                                **uf_view(cod), height=520), "tr_map")
                         if modo.startswith("Faixas"):
                             st.markdown(charts.legend_html(md, I), unsafe_allow_html=True)
                     with side:
                         s1, s2 = st.columns(2)
-                        s1.metric("Mediana", I.fmt(md.valor.median()))
-                        s2.metric("Média", I.fmt(md.valor.mean()))
-                        s1.metric("Máximo", I.fmt(md.valor.max()))
-                        s2.metric("Mínimo", I.fmt(md.valor.min()))
-                        if I.additive and md.valor.sum():
-                            t5 = md.nlargest(5, "valor")
-                            st.caption(f"Os 5 maiores municípios concentram **{fmt.pct(t5.valor.sum() / md.valor.sum() * 100)}** "
-                                       "do total do estado.")
-                        acima = int((md.valor > md.valor.median()).sum())
-                        st.caption(f"{acima} municípios estão acima da mediana estadual.")
-                    b1, b2 = st.columns(2)
-                    with b1:
-                        theme.title("10 municípios com maior valor", f"{charts.axis_label(I)} em {YEAR}")
-                        plot(charts.hbar(md, I, 10, height=320), "tr_top")
-                    with b2:
-                        theme.title("10 municípios com menor valor", f"{charts.axis_label(I)} em {YEAR}")
-                        plot(charts.hbar(md, I, 10, ascending=True, height=320, color=theme.TEAL), "tr_bot")
+                        if sn_md:  # sim/não: quantos têm e quantos não têm, no lugar de mediana, média e extremos
+                            n1 = int((md.valor > 0).sum())
+                            s1.metric("Com o item", f"{n1:,}".replace(",", "."))
+                            s2.metric("Sem o item", f"{len(md) - n1:,}".replace(",", "."))
+                            st.caption(f"{fmt.pct(n1 / len(md) * 100)} dos municípios de {sel} com dado têm o item. A "
+                                       "lista de quem tem e quem não tem está na aba Mapa e Ranking.")
+                        else:
+                            s1.metric("Mediana", I.fmt(md.valor.median()))
+                            s2.metric("Média", I.fmt(md.valor.mean()))
+                            s1.metric("Máximo", I.fmt(md.valor.max()))
+                            s2.metric("Mínimo", I.fmt(md.valor.min()))
+                            if I.additive and md.valor.sum():
+                                t5 = md.nlargest(5, "valor")
+                                st.caption(f"Os 5 maiores municípios concentram **{fmt.pct(t5.valor.sum() / md.valor.sum() * 100)}** "
+                                           "do total do estado.")
+                            acima = int((md.valor > md.valor.median()).sum())
+                            st.caption(f"{acima} municípios estão acima da mediana estadual.")
+                    if not sn_md:  # no sim/não, os "10 maiores" seriam municípios empatados
+                        b1, b2 = st.columns(2)
+                        with b1:
+                            theme.title("10 municípios com maior valor", f"{charts.axis_label(I)} em {YEAR}")
+                            plot(charts.hbar(md, I, 10, height=320), "tr_top")
+                        with b2:
+                            theme.title("10 municípios com menor valor", f"{charts.axis_label(I)} em {YEAR}")
+                            plot(charts.hbar(md, I, 10, ascending=True, height=320, color=theme.TEAL), "tr_bot")
                 if I.kind == "moeda":
                     st.markdown('<div class="note">Valores a preços correntes (nominais): comparações entre anos incluem '
                                 'inflação.</div>', unsafe_allow_html=True)
@@ -1666,7 +1684,8 @@ def variacao_desde(level: str, ind: str = IND, year: int | None = None, parte: b
         var = (g.v1 / g.v0.replace(0, np.nan) - 1) * 100  # base zero: sem variação
     else:
         var = (g.v1 - g.v0) * ik.scale
-    return pd.DataFrame({"var": var.where(g.ano0 < year), "ano0": g.ano0.where(g.ano0 < year)})
+    return pd.DataFrame({"var": var.where(g.ano0 < year), "ano0": g.ano0.where(g.ano0 < year),
+                         "v0": g.v0.where(g.ano0 < year)})  # valor de partida: no sim/não, diz se passou a ter ou deixou de ter
 
 
 def cheia(cor: str) -> str:
@@ -1689,14 +1708,21 @@ with T["Mapa e Ranking"]:
         r1.caption({"Estado": "Cada estado com o valor publicado.", "Município": "Cada município, com o detalhe local.",
                     "Grande Região": "As cinco regiões do país."}[lvl])
         tem_mapa = True
+        sim_nao = charts.sim_nao(I, lvl)  # sim/não por município: duas cores, sem faixas, mediana nem posição
         cores = ["Faixas (quintis)", "Contínua (log)" if I.log else "Contínua"]
-        mode_lbl = r2.radio("Escala de cores", cores, horizontal=True, key=state("w_mr_mode", cores[0], cores),
-                            help="Faixas: grupos de tamanho parecido (5, ou 3 quando há poucos territórios; com menos de 5, um tom "
-                                 "por território), bom para ver "
-                                 "posição relativa. Contínua: a cor acompanha o valor"
-                                 + (" (em escala logarítmica)." if I.log else "."))
-        r2.caption("Grupos de mesmo tamanho: mostra quem está no topo ou no fim." if mode_lbl.startswith("Faixas")
-                   else "A cor segue o valor: mostra as distâncias entre territórios.")
+        if sim_nao:
+            mode_lbl = cores[0]
+            r2.radio("Escala de cores", ["Sim ou Não"], horizontal=True, disabled=True,
+                     help="Indicador sim/não por município: cada município tem uma de duas cores, sem faixas de valor.")
+            r2.caption("Duas cores: quem tem e quem não tem.")
+        else:
+            mode_lbl = r2.radio("Escala de cores", cores, horizontal=True, key=state("w_mr_mode", cores[0], cores),
+                                help="Faixas: grupos de tamanho parecido (5, ou 3 quando há poucos territórios; com menos de 5, um tom "
+                                     "por território), bom para ver "
+                                     "posição relativa. Contínua: a cor acompanha o valor"
+                                     + (" (em escala logarítmica)." if I.log else "."))
+            r2.caption("Grupos de mesmo tamanho: mostra quem está no topo ou no fim." if mode_lbl.startswith("Faixas")
+                       else "A cor segue o valor: mostra as distâncias entre territórios.")
         rk = snap(lvl)
         if len(rk) < (5 if lvl != "Grande Região" else 1):
             st.warning("Poucos territórios com dado nesta combinação de filtros.")
@@ -1708,6 +1734,7 @@ with T["Mapa e Ranking"]:
             vd = variacao_desde(lvl, parte=AL_ONLY)
             rk["var"] = rk.cod.map(vd["var"])
             rk["ano0"] = rk.cod.map(vd["ano0"])
+            rk["v0"] = rk.cod.map(vd["v0"])
             rk["share"] = rk.valor / rk.valor.sum() * 100 if I.additive else np.nan
             rk["faixa"] = (data.bands(rk.valor).astype(int) + 1).map(lambda i: f"Faixa {i}")
             em_faixas = mode_lbl.startswith("Faixas")
@@ -1725,6 +1752,27 @@ with T["Mapa e Ranking"]:
                 painel; maior e menor coloridos pela polaridade (destaque = melhor situação, vermelho = pior)."""
                 lo, hi = rk.loc[rk.valor.idxmin()], rk.loc[rk.valor.idxmax()]
                 cor_hi, cor_lo = {1: ("hi", "lo"), -1: ("lo", "hi")}.get(I.polarity, ("", ""))
+                if sim_nao:  # quantos têm e quantos não têm; nos estados, a maior e a menor parte de municípios com o item
+                    n1 = int((rk.valor > 0).sum())
+                    tot = f"{len(rk):,}".replace(",", ".")
+                    cards = [theme.kpi("Com o item", f"{n1:,}".replace(",", "."),
+                                       f"{fmt.pct(n1 / len(rk) * 100)} dos {tot} municípios", "✓", cor_hi),
+                             theme.kpi("Sem o item", f"{len(rk) - n1:,}".replace(",", "."),
+                                       f"{fmt.pct((len(rk) - n1) / len(rk) * 100)} dos {tot} municípios", "✗", cor_lo)]
+                    uf_ = rk.assign(tem=rk.valor > 0, uf=rk.uf.astype(str)).groupby("uf").tem.agg(["mean", "sum", "count"])
+                    if len(uf_) > 1:
+                        def estado(v: float, titulo: str, icone: str, cor: str) -> str:
+                            ufs_v = list(uf_.index[uf_["mean"] == v])  # estados empatados nessa parte
+                            sub = (f"{NOME_UF[ufs_v[0]]}: {int(uf_.loc[ufs_v[0], 'sum'])} de {int(uf_.loc[ufs_v[0], 'count'])} "
+                                   "municípios" if len(ufs_v) == 1 else "empatados: " + ", ".join(ufs_v))
+                            return theme.kpi(titulo, fmt.pct(v * 100), sub, icone, cor)
+                        cards += [estado(uf_["mean"].max(), "Estado com a maior parte", "▲", cor_hi),
+                                  estado(uf_["mean"].min(), "Estado com a menor parte", "▼", cor_lo)]
+                    for c, html_card in zip(st.columns(4), cards):
+                        c.markdown(html_card, unsafe_allow_html=True)
+                    st.caption(f"{YEAR} · {escopo(lvl, len(rk))}. Indicador sim/não por município: no lugar de mediana e "
+                               "média, quantos municípios têm o item e, por estado, a parte dos municípios que têm.")
+                    return
                 v_med, v_mean, v_hi, v_lo = I.fmt_col([rk.valor.median(), rk.valor.mean(), hi.valor, lo.valor])  # mesma escala
                 cards = [theme.kpi("Mediana", v_med, "o valor do meio", "½"),
                          theme.kpi("Média", v_mean, "soma ÷ nº de territórios", "x̄"),
@@ -1827,6 +1875,74 @@ with T["Mapa e Ranking"]:
                                    .to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
                                    f"ranking_{lvl}_{YEAR}.csv", "text/csv")
 
+            def tabela_sim_nao():
+                """Sim/não por município: lista de quem tem e quem não tem, sem posição (os que têm empatam todos),
+                com o que mudou desde o primeiro ano com dado (passou a ter, deixou de ter ou igual)."""
+                n1 = int((rk.valor > 0).sum())
+                ordens = ["Sem o item primeiro", "Com o item primeiro"]
+                padrao_ordem = ordens[0] if n1 >= len(rk) - n1 else ordens[1]  # abre pelo grupo menor, onde está a informação
+                topo = st.container()
+                t1, t2 = st.columns([1.5, 1])
+                if st.session_state.get("_mr_ordem_sn_de") != (IND, lvl):
+                    st.session_state["w_mr_ordem_sn"] = padrao_ordem
+                    st.session_state["_mr_ordem_sn_de"] = (IND, lvl)
+                ordem = t1.radio("Ordem da tabela", ordens, horizontal=True, key=state("w_mr_ordem_sn", padrao_ordem, ordens))
+                busca = t2.text_input("Buscar na tabela", placeholder="ex.: belem", key=state("w_mr_busca", ""),
+                                      help="Só filtra as linhas da tabela, sem diferenciar acentos nem maiúsculas.")
+
+                def mudou(r) -> str:
+                    if fmt.isna(r.ano0):
+                        return "—"
+                    antes, agora = r.v0 > 0, r.valor > 0
+                    return "igual" if antes == agora else "passou a ter" if agora else "deixou de ter"
+                mud = pd.Series([mudou(r) for r in rk.itertuples()], index=rk.index)
+                base = rk.sort_values(["valor", "label"], ascending=[ordem == ordens[0], True])
+                view = base[base.label.map(sem_acento).str.contains(sem_acento(busca), regex=False)] if busca else base
+                anos0 = rk.ano0.dropna().unique()
+                MUD = f"Mudança desde {int(anos0[0])}" if len(anos0) == 1 else "Mudança"
+                tbl = pd.DataFrame({
+                    "Território": view.label, "Valor": view.valor.map(charts.sim_nao_txt), MUD: mud.loc[view.index],
+                    **({"Desde": view.ano0.astype("Int64").astype(str).replace("<NA>", "—")} if len(anos0) > 1 else {})})
+                cfg = {"Território": st.column_config.TextColumn(width=220),
+                       "Valor": st.column_config.TextColumn(width=70, help=f"{I.label}: Sim ou Não em {YEAR}. Mesmas cores "
+                                                                            "do mapa."),
+                       MUD: st.column_config.TextColumn(width=160 if len(anos0) == 1 else 110,
+                                                        help=f"O que mudou do primeiro ano com dado até {YEAR}"
+                                                             + (", em verde quando a situação melhorou e em vermelho quando "
+                                                                "piorou." if I.polarity else ".")),
+                       "Desde": st.column_config.TextColumn(width=52, help="Ano de partida da comparação, que difere "
+                                                                           "entre municípios conforme os dados.")}
+                cor_sit = {1: f"color:{theme.MELHOR}; font-weight:700", -1: f"color:{theme.PIOR}; font-weight:700"}
+                sinal = {"passou a ter": 1, "deixou de ter": -1}
+                css_mud = [cor_sit.get(I.situacao(sinal.get(m, 0)), "") for m in tbl[MUD]]
+                cores_v = [cor_faixa[int(f[-1]) - 1] for f in view.faixa]
+                sty = (tbl.style.apply(lambda _: [cheia(c) for c in cores_v], subset=["Valor"])
+                       .apply(lambda _: css_mud, subset=[MUD]))
+                with topo:
+                    theme.title(f"{I.label}: quem tem e quem não tem",
+                                f"{YEAR} · {escopo(lvl, len(rk))} · {n1:,} com o item e {len(rk) - n1:,} sem".replace(",", ".")
+                                + (f" · {len(view)} encontrados para '{busca}'" if busca else ""))
+                st.markdown('<div class="hint"><div class="i">↗</div><div><b>Clique em uma linha</b> para abrir o '
+                            "perfil completo do território na aba <b>Perfil do Território</b>.</div></div>",
+                            unsafe_allow_html=True)
+                key = f"mr_tabela_{st.session_state.get('mr_tabela_n', 0)}"
+                linhas = [(str(r.label), str(r.uf)) for r in view.itertuples()]
+                st.dataframe(sty, width="stretch", hide_index=True, height=min(520, 35 * (len(tbl) + 1) + 3),
+                             column_config=cfg, on_select=partial(clique_ranking, key, lvl, linhas),
+                             selection_mode="single-row", key=key)
+                theme.como_ler(f"<b>Valor</b>: Sim ou Não em {YEAR}, com a mesma cor do mapa. <b>Mudança</b>: o que mudou "
+                               "desde o primeiro ano com dado: passou a ter, deixou de ter ou ficou igual"
+                               + (" (verde = melhorou, vermelho = piorou)" if I.polarity else "")
+                               + ". Clique numa linha para ver o perfil completo do município.")
+                st.download_button("Baixar lista (CSV)",
+                                   rk.sort_values(["valor", "label"], ascending=[False, True])
+                                   .assign(tem_item=rk.valor.map(charts.sim_nao_txt), mudanca=mud)
+                                   [["label", "uf", "valor", "tem_item", "mudanca", "ano0"]]
+                                   .rename(columns={"label": "territorio", "ano0": "mudanca_desde"})
+                                   .assign(id_indicador=IND, indicador=I.label, fonte=D["meta"][IND]["source"])
+                                   .to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
+                                   f"lista_{lvl}_{YEAR}.csv", "text/csv")
+
             resumo()
             if tem_mapa:
                 mc, side = st.columns([1.05, 1], gap="large")
@@ -1848,13 +1964,21 @@ with T["Mapa e Ranking"]:
                                if mode_lbl.startswith("Faixas") else
                                "a cor acompanha o valor: quanto mais escura, maior. Diferenças grandes de cor = distâncias "
                                "grandes de valor." + (" A escala é logarítmica (cada tom multiplica o valor)." if I.log else ""))
-                    if lvl == "Município" and charts.esparso(rk):
+                    if lvl == "Município" and charts.esparso(rk) and not sim_nao:
                         explica += f" Mais da metade dos {plural_lv} tem zero e fica na cor mais clara."
-                    theme.como_ler(explica + COR_TXT[I.polarity], extremos_txt(rk))
+                    if sim_nao:
+                        n1 = int((rk.valor > 0).sum())
+                        theme.como_ler("cada município aparece em uma de duas cores: a mais escura marca quem tem o item "
+                                       "(Sim), e a mais clara, quem não tem (Não)."
+                                       + (" Aqui, ter o item é a situação pior." if I.polarity < 0 else ""),
+                                       f"<b>{n1:,}</b> de {len(rk):,} municípios têm o item ".replace(",", ".")
+                                       + f"({fmt.pct(n1 / len(rk) * 100)}).")
+                    else:
+                        theme.como_ler(explica + COR_TXT[I.polarity], extremos_txt(rk))
                 with side:
-                    tabela()
+                    (tabela_sim_nao if sim_nao else tabela)()
             else:
-                tabela()
+                (tabela_sim_nao if sim_nao else tabela)()
         if I.kind == "moeda":
             st.markdown('<div class="note">Valores a preços correntes (nominais): comparações entre anos incluem '
                         'inflação.</div>', unsafe_allow_html=True)

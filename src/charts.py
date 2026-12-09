@@ -73,6 +73,16 @@ def seq(ind: Indicator) -> list[str]:
     return SEQ
 
 
+def sim_nao(ind: Indicator, level: str) -> bool:
+    """Indicador sim/não mostrado por município: mapa, legenda e tabelas dizem "Sim"/"Não" no lugar de faixas de valor
+    (nos estados e acima, o mesmo indicador é uma contagem ou um percentual de municípios)."""
+    return ind.binary and level == "Município"
+
+
+def sim_nao_txt(v: float) -> str:
+    return "Sim" if v > 0 else "Não"
+
+
 def band_colors(ind: Indicator, m: int) -> list[str]:
     """m cores espaçadas ao longo da paleta de 5 (m < 5 quando valores repetidos reduzem as faixas)."""
     base = seq(ind)
@@ -172,7 +182,7 @@ def choropleth(df: pd.DataFrame, ind: Indicator, level: str, mode: str = "faixas
         marker_line_color="rgba(4,65,60,0.45)", marker_line_width=0.7, hoverinfo="skip"))
 
     codes = df.cod.astype(str).str.zfill(larg)
-    hover = df.label + "<br><b>" + df.valor.map(ind.fmt) + "</b>"
+    hover = df.label + "<br><b>" + df.valor.map(sim_nao_txt if sim_nao(ind, level) else ind.fmt) + "</b>"
     if mode == "faixas":
         b = bands(df.valor).astype(int)
         m = int(b.max()) + 1
@@ -278,14 +288,19 @@ def _cartao_faixas(df: pd.DataFrame, ind: Indicator, level: str, k: float = 1.0)
     cores = band_colors(ind, len(rng))
     limites = [x for lo, hi, _ in rng for x in (lo, hi)]
     txt = dict(zip(limites, ind.fmt_col(limites)))  # todos os limites na mesma escala
+    sn = sim_nao(ind, level)
+    if sn:  # sim/não: uma linha "Sim" e uma "Não", sem régua de menor a maior
+        txt = {x: sim_nao_txt(x) for x in limites}
+        rng, cores = rng[::-1], cores[::-1]
     plural = {"Estado": "estados", "Município": "municípios", "Grande Região": "regiões"}.get(level, "territórios")
     nota = f"( ) número de {plural}" + (f"; faixas reduzidas a {len(rng)} por valores repetidos"
-                                         if len(rng) < n_bands(len(df)) else "")
+                                         if len(rng) < n_bands(len(df)) and not sn else "")
     tit = textwrap.wrap(ind.label, round(34 / k)) or [""]
-    uni = textwrap.wrap(ind.unit, round(44 / k)) or [""]
+    uni = ["cada município: Sim ou Não"] if sn else (textwrap.wrap(ind.unit, round(44 / k)) or [""])  # a unidade é a dos totais
     nota_l = textwrap.wrap(nota, round(44 / k))
     # linhas (altura em px; `k` reduz o cartão todo em mapas pequenos, conteúdo): título, unidade, régua, faixas, nota
-    linhas = ([(round(20 * k), "tit", t) for t in tit] + [(round(16 * k), "uni", u) for u in uni] + [(round(26 * k), "regua", None)]
+    linhas = ([(round(20 * k), "tit", t) for t in tit] + [(round(16 * k), "uni", u) for u in uni]
+              + ([] if sn else [(round(26 * k), "regua", None)])
               + [(round(22 * k), "faixa", (cor, lo, hi, n)) for cor, (lo, hi, n) in zip(cores, rng)]
               + [(round(17 * k), "nota", t) for t in nota_l])
     pad, marg = round(12 * k), 10
@@ -344,16 +359,25 @@ def _cartao_faixas(df: pd.DataFrame, ind: Indicator, level: str, k: float = 1.0)
     return anots, formas
 
 
-def legend_html(df: pd.DataFrame, ind: Indicator) -> str:
+def legend_html(df: pd.DataFrame, ind: Indicator, level: str = "Município") -> str:
     """Uma entrada por faixa existente: intervalo de valores (um só valor quando a faixa é de valores iguais)
     e quantos territórios ela reúne."""
     rng = band_ranges(df.valor)
     limites = [x for lo, hi, _ in rng for x in (lo, hi)]
     txt = dict(zip(limites, ind.fmt_col(limites)))  # todos os limites na mesma escala
+    cores = band_colors(ind, len(rng))
+    sn = sim_nao(ind, level)
+    if sn:
+        txt = {x: sim_nao_txt(x) for x in limites}
+        rng, cores = rng[::-1], cores[::-1]
     def faixa(lo, hi):
         return txt[lo] if txt[lo] == txt[hi] else f"{txt[lo]} – {txt[hi]}"
     items = "".join(f'<span><i style="background:{c}"></i>{faixa(lo, hi)} <em>({n})</em></span>'
-                    for c, (lo, hi, n) in zip(band_colors(ind, len(rng)), rng))
+                    for c, (lo, hi, n) in zip(cores, rng))
+    if sn:
+        return (f'<div class="legend"><div class="ltit"><b>{ind.label}</b> '
+                f'<span class="lnote">(entre parênteses, nº de municípios)</span></div>'
+                f'<div class="litens">{items}</div></div>')
     nota = ""
     if len(rng) < n_bands(len(df)):
         nota = '<span class="lnote">Valores repetidos agruparam as faixas; por isso há menos de ' \
