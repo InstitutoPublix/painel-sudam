@@ -436,8 +436,9 @@ def territories(D: dict, level: str) -> pd.DataFrame:
 
 
 def n_bands(n: int) -> int:
-    """Nº de faixas: 5 quando há territórios para isso; só 3 com poucos (ex.: 9 estados), para não ter faixa de um."""
-    return 5 if n >= 20 else 3
+    """Nº de faixas: 5 quando há territórios para isso; só 3 com poucos (ex.: 9 estados), para não ter faixa de um.
+    Com menos de 5 (ex.: filtro de 1 a 4 estados), uma faixa por território: cada um no seu tom, do menor ao maior."""
+    return 5 if n >= 20 else 3 if n >= 5 else max(n, 1)
 
 
 def _quantis(values: pd.Series, k: int) -> pd.Series:

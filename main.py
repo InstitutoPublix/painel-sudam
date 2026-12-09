@@ -497,6 +497,13 @@ def extremos_txt(df: pd.DataFrame, ik=None, nome: str = "") -> str:
 COR_TXT = {1: "", -1: " Aqui, valor mais alto é situação pior: o verde mais escuro indica o pior resultado.", 0: ""}
 
 
+def cor_estados(n: int) -> str:
+    """Legenda das cores no subtítulo do mapa de estados: faixas com 5 ou mais; com menos, um tom por estado."""
+    if n >= 5:
+        return "cor = faixa do estado (grupos de tamanho parecido, do menor ao maior valor)"
+    return "cor = um tom por estado, do menor ao maior valor" if n > 1 else "o estado filtrado no mapa"
+
+
 class _SecaoAusente:
     """Seção de abas que não se aplica ao território escolhido: o bloco dela não roda e nada aparece."""
     open = False
@@ -806,18 +813,15 @@ with T["Visão Geral"]:
                        (" e ".join(partes) + ".") if partes else "")
 
         if SO_UF:
-            if len(est_vg) < 2:
+            if est_vg.empty:
                 st.warning("Sem estados com dado para os filtros selecionados.")
             else:
                 a, b = st.columns([1.15, 1])
                 with a:
                     theme.title(f"{I.label} por estado", f"{YEAR} · {escopo('Estado', len(est_vg))} · "
-                                "cor = faixa do estado (grupos de tamanho parecido, do menor ao maior valor)")
-                    if len(est_vg) >= 5:
-                        plot(charts.choropleth(est_vg, I, "Estado", **map_view("Estado", 440, 520), height=440,
-                                               al_parcial=tuple(PARCIAL) if AL_ONLY else (), legenda=0.82), "ov_map")
-                    else:
-                        st.info("O mapa divide os estados em faixas e precisa de pelo menos 5 estados.")
+                                + cor_estados(len(est_vg)))
+                    plot(charts.choropleth(est_vg, I, "Estado", **map_view("Estado", 440, 520), height=440,
+                                           al_parcial=tuple(PARCIAL) if AL_ONLY else (), legenda=0.82), "ov_map")
                 with b:
                     theme.title(f"{I.label} por estado, do maior para o menor",
                                 f"{YEAR} · " + (f"15 maiores entre os {escopo('Estado', len(est_vg))}" if len(est_vg) > 15
@@ -825,8 +829,10 @@ with T["Visão Geral"]:
                     plot(charts.hbar(est_vg, I, 15, height=420), "ov_states")
                 if PARCIAL and set(PARCIAL) & set(est_vg.uf):
                     st.caption("◐ " + nota_parcial("inteiro"))
-                theme.como_ler("este indicador só existe por estado. No mapa, estados da mesma cor estão na mesma faixa "
-                               "(mais escura = valor maior)" + COR_TXT[I.polarity].replace(" Aqui", "; aqui")
+                theme.como_ler("este indicador só existe por estado. No mapa, "
+                               + ("estados da mesma cor estão na mesma faixa (mais escura = valor maior)"
+                                  if len(est_vg) >= 5 else "quanto mais escura a cor, maior o valor")
+                               + COR_TXT[I.polarity].replace(" Aqui", "; aqui")
                                + "; nas barras, os estados em ordem de valor.", extremos_txt(est_vg))
         elif muni.empty:
             st.warning("Sem municípios com dado para os filtros selecionados.")
@@ -835,18 +841,17 @@ with T["Visão Geral"]:
             with a:
                 st_df = snap("Estado")
                 theme.title(f"{I.label} por estado", f"{YEAR} · {escopo('Estado', len(st_df))} · "
-                            "cor = faixa do estado (grupos de tamanho parecido, do menor ao maior valor)")
-                if len(st_df) >= 5:
+                            + cor_estados(len(st_df)))
+                if st_df.empty:
+                    st.info("Os estados filtrados não têm valor estadual neste ano.")
+                else:
                     plot(charts.choropleth(st_df, I, "Estado", **map_view("Estado", 440, 430), height=440,
                                            al_parcial=tuple(PARCIAL) if AL_ONLY else (), legenda=0.78), "ov_map")
-                    if PARCIAL:
+                    if PARCIAL and set(PARCIAL) & set(st_df.uf):
                         st.caption("◐ " + nota_parcial(modo_parcial(AL_ONLY, IND)))
-                    theme.como_ler("estados da mesma cor estão na mesma faixa de valores; quanto mais escura, maior o "
-                                   "valor." + COR_TXT[I.polarity], extremos_txt(st_df))
-                else:
-                    st.info(f"O mapa por estado divide os estados em faixas e precisa de pelo menos 5 estados; "
-                            f"o filtro atual deixa {len(st_df)}. Para ver os municípios desses estados no mapa, "
-                            "use a aba Mapa e Ranking.")
+                    theme.como_ler(("estados da mesma cor estão na mesma faixa de valores; quanto mais escura, maior o "
+                                    "valor." if len(st_df) >= 5 else "quanto mais escura a cor, maior o valor.")
+                                   + COR_TXT[I.polarity], extremos_txt(st_df))
             with b:
                 # maioria com zero (ex.: garimpo, açaí): o gráfico mostra só quem tem valor; os zeros viram uma nota
                 zeros = muni.valor == 0
@@ -1686,7 +1691,8 @@ with T["Mapa e Ranking"]:
         tem_mapa = True
         cores = ["Faixas (quintis)", "Contínua (log)" if I.log else "Contínua"]
         mode_lbl = r2.radio("Escala de cores", cores, horizontal=True, key=state("w_mr_mode", cores[0], cores),
-                            help="Faixas: grupos de tamanho parecido (5, ou 3 quando há poucos territórios), bom para ver "
+                            help="Faixas: grupos de tamanho parecido (5, ou 3 quando há poucos territórios; com menos de 5, um tom "
+                                 "por território), bom para ver "
                                  "posição relativa. Contínua: a cor acompanha o valor"
                                  + (" (em escala logarítmica)." if I.log else "."))
         r2.caption("Grupos de mesmo tamanho: mostra quem está no topo ou no fim." if mode_lbl.startswith("Faixas")
@@ -1835,8 +1841,10 @@ with T["Mapa e Ranking"]:
                                            **map_view(lvl, 640 if lvl != "Grande Região" else 560), height=640 if lvl != "Grande Região" else 560, destaque_al=marca_al,
                                            al_parcial=tuple(PARCIAL), legenda=True), "map_main")
                     plural_lv = {"Município": "municípios", "Estado": "estados", "Grande Região": "regiões"}[lvl]
-                    explica = (f"os {plural_lv} são divididos em grupos de tamanho parecido, do menor ao maior valor; "
-                               "mais escuro = valor maior. Serve para ver quem está no topo ou no fim."
+                    explica = ((f"os {plural_lv} são divididos em grupos de tamanho parecido, do menor ao maior valor; "
+                                "mais escuro = valor maior. Serve para ver quem está no topo ou no fim." if len(rk) >= 5 else
+                                f"com poucos {plural_lv}, cada um tem o seu tom, do menor ao maior valor; mais escuro = "
+                                "valor maior.")
                                if mode_lbl.startswith("Faixas") else
                                "a cor acompanha o valor: quanto mais escura, maior. Diferenças grandes de cor = distâncias "
                                "grandes de valor." + (" A escala é logarítmica (cada tom multiplica o valor)." if I.log else ""))
