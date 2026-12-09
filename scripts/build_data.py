@@ -342,6 +342,12 @@ def years_text(years) -> str:
     return ", ".join(runs)
 
 
+def frases(*partes: str) -> str:
+    """Junta os trechos da regra da Amazônia Legal em frases ('Soma dos municípios. Exige cobertura…'): com o ponto
+    médio entre eles, quem lia tomava o separador por ponto final."""
+    return ". ".join(p[:1].upper() + p[1:] for p in partes if p)
+
+
 def amazonia_legal(mun: pd.DataFrame, rules: dict[str, tuple[str, str | None]], minimos: dict[str, float],
                    rep: Report, rotulo: str = "Amazônia Legal", razoes: dict[str, tuple[str, float]] | None = None) -> pd.DataFrame:
     """Agrega os municípios da Amazônia Legal presentes em `mun`. Em cada ano, só publica o valor se a cobertura
@@ -909,14 +915,15 @@ def main():
         if rule not in ("publicado", "soma_estados", "media_estados", "soma_com_sem_municipio", "razao_totais",
                         "media_razoes", "taxa_censo"):
             # na soma, município sem dado não soma nada (vale zero); na média, fica fora da conta
-            f["aggregationApplied"] += (f" · exige cobertura mínima de {minimos[i]:g}% dos municípios" if minimos[i]
-                                        else " · municípios sem dado contam como zero" if rule == "soma"
-                                        else " · sem cobertura mínima: entram só os municípios com dado")
+            f["aggregationApplied"] = frases(f["aggregationApplied"],
+                                             f"exige cobertura mínima de {minimos[i]:g}% dos municípios" if minimos[i]
+                                             else "municípios sem dado contam como zero" if rule == "soma"
+                                             else "sem cobertura mínima: entram só os municípios com dado")
         nota = cfg_by_key.get(i, {}).get("nota_agregacao")  # ex.: aproximação conferida contra os valores estaduais
         if nota and rule == "publicado" and not al_de:
             f["aggregationApplied"] = f"Não calculada para a Amazônia Legal: {nota}"
         elif nota:
-            f["aggregationApplied"] += f" · {nota}"
+            f["aggregationApplied"] = frases(f["aggregationApplied"], nota)
         print(f"  {i}  {f['display']['label'][:45]:45}  anos {yrs[0] if yrs else '—'}–{yrs[-1] if yrs else '—'} "
               f"({len(yrs)})  municípios AL {n_al}  níveis: {len(levels)}/5")
         if not yrs:

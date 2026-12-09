@@ -3028,7 +3028,7 @@ with T["Sobre o Painel"]:
                     f"- **Anos no painel:** {faixas_anos(m.get('years', []), ik)}\n"
                     f"- **Unidade:** {m['unit']} · **Polaridade:** {m['polarity']}\n"
                     f"- **Regra de agregação (ficha):** {m['aggregation']} · **Menor unidade:** {m['minTerritory']}\n"
-                    f"- **Amazônia Legal no painel:** {m.get('aggregationApplied', '—')}"
+                    f"- **Amazônia Legal no painel:** {m['aggregationApplied'] + '.' if m.get('aggregationApplied') else '—'}"
                     + (f"\n- **Parcela dos estados só em parte na região:** não calculada — {m['parteAL']}"
                        if m.get("parteAL") else "")
                     + "".join(f"\n- **Fora do painel:** {x['anos']}"
