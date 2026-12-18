@@ -139,6 +139,30 @@ def C(h: str):
     return colors.HexColor(h)
 
 
+def _clarear(cor: str, f: float) -> str:
+    """Mistura a cor (#RRGGBB) com branco na fração f: o mesmo matiz, em tom mais claro (como em charts._clarear)."""
+    c = cor.lstrip("#")
+    if len(c) != 6:
+        return cor
+    r, g, b = (int(c[i:i + 2], 16) for i in (0, 2, 4))
+    return "#{:02X}{:02X}{:02X}".format(*(round(v + (255 - v) * f) for v in (r, g, b)))
+
+
+def _losango(c, x: float, y: float, r: float, cor: str):
+    """Losango do ano de outra fonte (ex.: Censo 2022): miolo em tom mais claro e borda na cor da série."""
+    c.setDash()
+    c.setFillColor(C(_clarear(cor, .45)))
+    c.setStrokeColor(C(cor))
+    c.setLineWidth(.8)
+    pth = c.beginPath()
+    pth.moveTo(x, y + r)
+    pth.lineTo(x + r, y)
+    pth.lineTo(x, y - r)
+    pth.lineTo(x - r, y)
+    pth.close()
+    c.drawPath(pth, stroke=1, fill=1)
+
+
 INK, TEXT, MUTED = C(theme.INK), C(theme.TEXT), C(theme.MUTED)
 CREME, CARTAO, BEGE = C(theme.BG), C(theme.CARD), C(theme.NAV)
 MELHOR, PIOR = C(theme.MELHOR), C(theme.PIOR)
@@ -333,7 +357,9 @@ def _corta(texto: str, fonte: str, tam: float, largura: float) -> str:
 
 
 class GraficoEvolucao(Flowable):
-    """Linhas ano a ano: o território (linha grossa), os comparados e as referências (Brasil tracejado)."""
+    """Linhas ano a ano: o território (linha grossa), os comparados e as referências (Brasil tracejado). Como no
+    painel, os anos sem dado no meio de uma série anual viram um trecho pontilhado e mais claro, e o ano de outra
+    fonte (`avulso` de cada linha, ex.: Censo 2022) é um losango à parte, fora da linha."""
 
     def __init__(self, linhas: list[dict], ik, w: float, h: float, quebra: int | None = None):
         super().__init__()
@@ -346,6 +372,7 @@ class GraficoEvolucao(Flowable):
     def draw(self):
         c, ik = self.canv, self.ik
         pts = [(a, v) for ln in self.linhas for a, v in zip(ln["anos"], ln["vals"]) if not fmt.isna(v)]
+        pts += [ln["avulso"] for ln in self.linhas if ln.get("avulso")]  # o eixo cobre também o ponto à parte
         if not pts:
             return
         anos = sorted({int(a) for a, _ in pts})
@@ -369,40 +396,54 @@ class GraficoEvolucao(Flowable):
         for a in marcas:
             c.drawCentredString(px(a), 2, ik.ano(a))
         q = self.quebra
-        # a série só aparece interrompida, sem rótulo: o gráfico não atribui a lacuna a uma causa (mudança de método
-        # ou falta de dado); o texto do indicador explica quando há mudança de método
+        # série anual com anos faltando (ex.: sem estimativa em 2022–2023): a linha é cortada ali e um trecho
+        # pontilhado e mais claro liga os dois lados, como no painel. Mudança de método entre anos seguidos: a série só
+        # aparece interrompida, sem rótulo; o texto do indicador explica a mudança
         anual = len(anos) > 1 and sorted(b - a for a, b in zip(anos, anos[1:]))[(len(anos) - 2) // 2] == 1
+        losangos = []
         for ln in sorted(self.linhas, key=lambda ln: ln.get("grossa", False)):  # o território por cima
+            larg = 1.8 if ln.get("grossa") else 1
+            serie = sorted((int(a), v) for a, v in zip(ln["anos"], ln["vals"]) if not fmt.isna(v))
+            trechos, pontilhados = [], []
+            for a, v in serie:
+                if trechos:
+                    a0, v0 = trechos[-1][-1]
+                    lacuna = anual and a - a0 > 1
+                    if lacuna:
+                        pontilhados.append((a0, v0, a, v))
+                    if lacuna or (q is not None and a0 < q <= a):
+                        trechos.append([(a, v)])
+                    else:
+                        trechos[-1].append((a, v))
+                else:
+                    trechos.append([(a, v)])
+            c.setStrokeColor(C(_clarear(ln["cor"], .45)))
+            c.setLineWidth(max(larg - .4, .9))
+            c.setLineCap(1)  # pontas redondas: o tracejado curtíssimo vira pontos
+            c.setDash([.1, 2.2])
+            for a0, v0, a1, v1 in pontilhados:
+                c.line(px(a0), py(v0), px(a1), py(v1))
+            c.setLineCap(0)
             c.setStrokeColor(C(ln["cor"]))
             c.setFillColor(C(ln["cor"]))
-            c.setLineWidth(1.8 if ln.get("grossa") else 1)
+            c.setLineWidth(larg)
             c.setDash(*([2.2, 1.6] if ln.get("tracejada") else []))
-            serie = [(int(a), v) for a, v in zip(ln["anos"], ln["vals"])]
-            if q is not None:  # um ponto vazio entre os dois trechos: a linha não atravessa a mudança de método
-                serie = [x for x in serie if x[0] < q] + [(q - .5, float("nan"))] + [x for x in serie if x[0] >= q]
-            trecho, ant = [], None
-            for a, v in serie + [(None, float("nan"))]:
-                # série anual com anos faltando (ex.: sem estimativa em 2022–2023): a linha não liga a lacuna
-                lacuna = anual and ant is not None and a is not None and a - ant > 1
-                if a is not None and not fmt.isna(v) and not lacuna:
-                    trecho.append((px(a), py(v)))
-                    ant = a
-                    continue
-                if len(trecho) > 1:
+            for tr in trechos:
+                if len(tr) > 1:
                     pth = c.beginPath()
-                    pth.moveTo(*trecho[0])
-                    for xy in trecho[1:]:
-                        pth.lineTo(*xy)
+                    pth.moveTo(px(tr[0][0]), py(tr[0][1]))
+                    for a, v in tr[1:]:
+                        pth.lineTo(px(a), py(v))
                     c.drawPath(pth, stroke=1, fill=0)
-                elif len(trecho) == 1:
-                    c.circle(*trecho[0], 1.3, stroke=0, fill=1)
-                trecho, ant = [], None
-                if lacuna and not fmt.isna(v):  # o ano depois da lacuna abre o trecho seguinte
-                    trecho, ant = [(px(a), py(v))], a
+                else:
+                    c.circle(px(tr[0][0]), py(tr[0][1]), 1.3, stroke=0, fill=1)
             c.setDash()
-            ult = [(a, v) for a, v in serie if not fmt.isna(v)]
-            if ult and ln.get("grossa"):
-                c.circle(px(ult[-1][0]), py(ult[-1][1]), 2, stroke=0, fill=1)
+            if serie and ln.get("grossa"):
+                c.circle(px(serie[-1][0]), py(serie[-1][1]), 2, stroke=0, fill=1)
+            if ln.get("avulso"):
+                losangos.append((*ln["avulso"], ln["cor"]))
+        for a, v, cor in losangos:  # por cima das linhas, como no painel
+            _losango(c, px(a), py(v), 3, cor)
 
 
 class GraficoBarras(Flowable):
@@ -472,13 +513,16 @@ class Legenda(Flowable):
 
     def draw(self):
         c = self.canv
-        for (nome, cor, grossa, tracejada), (x, y) in zip(self.itens, self._pos):
+        for (nome, cor, grossa, tracejada, *forma), (x, y) in zip(self.itens, self._pos):
             yy = self.h - y - 6
-            c.setStrokeColor(C(cor))
-            c.setLineWidth(1.8 if grossa else 1.1)
-            c.setDash(*([2.2, 1.6] if tracejada else []))
-            c.line(x, yy + 2, x + 12, yy + 2)
-            c.setDash()
+            if forma and forma[0] == "losango":  # ano de outra fonte (ex.: Censo 2022)
+                _losango(c, x + 6, yy + 2, 3, cor)
+            else:
+                c.setStrokeColor(C(cor))
+                c.setLineWidth(1.8 if grossa else 1.1)
+                c.setDash(*([2.2, 1.6] if tracejada else []))
+                c.line(x, yy + 2, x + 12, yy + 2)
+                c.setDash()
             c.setFillColor(INK if grossa else TEXT)
             c.setFont("Mont-B" if grossa else "Mont", 6.4)
             c.drawString(x + 16, yy, nome)
@@ -1006,10 +1050,11 @@ def _como_ler(t: Territorio) -> list:
          "no total do país e quantidades que crescem com o território (como a área desmatada no ano) têm a mesma "
          "leitura de magnitude, sem comparação com as referências."),
         ("Evolução", theme.INK,
-         "Mostra a variação do primeiro ano com dado até o ano do valor, na série disponível. A linha do gráfico fica "
-         "interrompida onde a série não continua (anos sem dado ou mudança de método). Quando há mudança de método, a "
-         "variação só compara anos do mesmo trecho, e o texto do indicador explica a mudança. Valores em reais estão a "
-         "preços correntes: a variação inclui a inflação do período."),
+         "Mostra a variação do primeiro ano com dado até o ano do valor, na série disponível. No gráfico, o trecho "
+         "pontilhado atravessa anos sem dado, e a linha fica interrompida onde a série muda de método. Quando há mudança "
+         "de método, a variação só compara anos do mesmo trecho, e o texto do indicador explica a mudança. O losango é "
+         "um ano de outra fonte (como o Censo 2022 entre as estimativas de população), fora da linha e da variação. "
+         "Valores em reais estão a preços correntes: a variação inclui a inflação do período."),
     ]
     if t.plvl == "Estado" and "mapas" in t.op.secoes:
         itens.append(("Mapas", theme.INK,
@@ -1582,16 +1627,20 @@ def _ficha(t: Territorio, ln) -> Flowable:
         txt = _leitura(t, ln, ik, valores)
         if txt:
             corpo.append(_p(txt, "ft"))
-    graficos, largs = [], []
+    graficos, largs, legenda = [], [], [(nome, cor, grossa, trac) for nome, _, cor, grossa, trac in quem]
     serie_ok = s[s.tid == principal].valor.notna().sum() > 1
     if "evolucao" in sec and serie_ok:
         linhas = []
-        fora = ik.year_source[0] if ik.year_source else None  # ano de outra fonte (ex.: Censo 2022): fica de fora
+        # ano de outra fonte (ex.: Censo 2022): fora da linha, desenhado à parte como losango, como no painel
+        fora = ik.year_source[0] if ik.year_source else None
         for nome, tid, cor, grossa, trac in quem:
-            sx = s[(s.tid == tid) & (s.ano != fora)]
-            if sx.valor.notna().any():
+            st_ = s[(s.tid == tid) & s.valor.notna()]
+            sx, av = st_[st_.ano != fora], st_[st_.ano == fora]
+            if not sx.empty:
                 linhas.append({"anos": list(sx.ano), "vals": list(sx.valor), "cor": cor, "grossa": grossa,
-                               "tracejada": trac})
+                               "tracejada": trac, "avulso": (int(fora), float(av.valor.iloc[0])) if len(av) else None})
+        if any(ln["avulso"] for ln in linhas):
+            legenda.append((f"{ik.year_source[1]} (outra fonte)", linhas[0]["cor"], False, False, "losango"))
         q = data.QUEBRAS.get(ln.k)
         graficos.append([_p("Evolução", "fg"), GraficoEvolucao(linhas, ik, LARG * .56, 86, q[0] if q else None)])
         largs.append(LARG * .56 + 4)
@@ -1606,7 +1655,7 @@ def _ficha(t: Territorio, ln) -> Flowable:
         g.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
                                ("RIGHTPADDING", (0, 0), (-1, -1), 8), ("TOPPADDING", (0, 0), (-1, -1), 4)]))
         corpo.append(g)
-        corpo.append(Legenda([(nome, cor, grossa, trac) for nome, _, cor, grossa, trac in quem], LARG - 24))
+        corpo.append(Legenda(legenda, LARG - 24))
         if ik.additive and t.refs_vis:
             corpo.append(_p("Total (soma): " + _e(lista(n for n, _ in t.refs_vis)) + " ficam fora dos gráficos, porque a "
                             "escala é muito maior.", "fu"))
