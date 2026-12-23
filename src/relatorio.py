@@ -219,12 +219,66 @@ def _e(t) -> str:
 # --------------------------------------------------------------------------- #
 # desenhos (minigráfico, barra do placar, mapa)
 # --------------------------------------------------------------------------- #
-class Minigrafico(Flowable):
-    """Linha da evolução do território, com o último ponto marcado."""
+def _anual(anos) -> bool:
+    """Série anual: o passo mais comum (a mediana) entre os anos com dado é de 1 ano."""
+    anos = sorted({int(a) for a in anos})
+    return len(anos) > 1 and sorted(b - a for a, b in zip(anos, anos[1:]))[(len(anos) - 2) // 2] == 1
 
-    def __init__(self, anos, valores, w=36, h=14, cor=INK):
+
+def _trechos(serie: list[tuple[int, float]], anual: bool, quebra: int | None):
+    """Divide a série (ano, valor), em ordem e sem vazios, em trechos contínuos e lacunas. Série anual com anos faltando
+    (ex.: sem estimativa em 2022–2023): a linha é cortada ali e a lacuna vira um trecho pontilhado, como no painel.
+    Mudança de método entre anos seguidos: só o corte, sem rótulo; o texto do indicador explica a mudança."""
+    trechos, pontilhados = [], []
+    for a, v in serie:
+        if trechos:
+            a0, v0 = trechos[-1][-1]
+            lacuna = anual and a - a0 > 1
+            if lacuna:
+                pontilhados.append((a0, v0, a, v))
+            if lacuna or (quebra is not None and a0 < quebra <= a):
+                trechos.append([(a, v)])
+            else:
+                trechos[-1].append((a, v))
+        else:
+            trechos.append([(a, v)])
+    return trechos, pontilhados
+
+
+def _desenha_serie(c, trechos, pontilhados, px, py, cor: str, larg: float, tracejada: bool = False,
+                   ponto: float = 1.3, pontilhado: tuple = (.1, 2.2)):
+    """Desenha os trechos de `_trechos`: lacunas pontilhadas e mais claras por baixo, trechos na cor da série (ponto
+    solto quando o trecho tem um ano só)."""
+    c.setStrokeColor(C(_clarear(cor, .45)))
+    c.setLineWidth(max(larg - .4, .7))
+    c.setLineCap(1)  # pontas redondas: o tracejado curtíssimo vira pontos
+    c.setDash(list(pontilhado))
+    for a0, v0, a1, v1 in pontilhados:
+        c.line(px(a0), py(v0), px(a1), py(v1))
+    c.setLineCap(0)
+    c.setStrokeColor(C(cor))
+    c.setFillColor(C(cor))
+    c.setLineWidth(larg)
+    c.setDash(*([2.2, 1.6] if tracejada else []))
+    for tr in trechos:
+        if len(tr) > 1:
+            pth = c.beginPath()
+            pth.moveTo(px(tr[0][0]), py(tr[0][1]))
+            for a, v in tr[1:]:
+                pth.lineTo(px(a), py(v))
+            c.drawPath(pth, stroke=1, fill=0)
+        else:
+            c.circle(px(tr[0][0]), py(tr[0][1]), ponto, stroke=0, fill=1)
+    c.setDash()
+
+
+class Minigrafico(Flowable):
+    """Linha da evolução do território, com o último ponto marcado: a mesma série do gráfico da ficha, em miniatura
+    (sem o ano de outra fonte, com as lacunas pontilhadas e o corte na mudança de método)."""
+
+    def __init__(self, pts: list[tuple[int, float]], w=36, h=14, cor: str = theme.INK, quebra: int | None = None):
         super().__init__()
-        self.pts, self.w, self.h, self.cor = list(zip(anos, valores)), w, h, cor
+        self.pts, self.w, self.h, self.cor, self.quebra = sorted(pts), w, h, cor, quebra
 
     def wrap(self, *_):
         return self.w, self.h
@@ -239,15 +293,9 @@ class Minigrafico(Flowable):
         px = lambda x: (x - x0) / ((x1 - x0) or 1) * (self.w - 3) + 1.5  # noqa: E731
         py = lambda y: ((y - mid) / span + .5) * (self.h - 4) + 2  # noqa: E731
         c = self.canv
-        c.setStrokeColor(self.cor)
-        c.setLineWidth(.9)
         c.setLineJoin(1)
-        p = c.beginPath()
-        p.moveTo(px(xs[0]), py(ys[0]))
-        for x, y in zip(xs[1:], ys[1:]):
-            p.lineTo(px(x), py(y))
-        c.drawPath(p, stroke=1, fill=0)
-        c.setFillColor(self.cor)
+        _desenha_serie(c, *_trechos(self.pts, _anual(xs), self.quebra), px, py, self.cor, .9, ponto=.9,
+                       pontilhado=(.1, 1.6))
         c.circle(px(xs[-1]), py(ys[-1]), 1.4, stroke=0, fill=1)
 
 
@@ -395,49 +443,12 @@ class GraficoEvolucao(Flowable):
         marcas = anos[::passo] + ([anos[-1]] if (len(anos) - 1) % passo else [])
         for a in marcas:
             c.drawCentredString(px(a), 2, ik.ano(a))
-        q = self.quebra
-        # série anual com anos faltando (ex.: sem estimativa em 2022–2023): a linha é cortada ali e um trecho
-        # pontilhado e mais claro liga os dois lados, como no painel. Mudança de método entre anos seguidos: a série só
-        # aparece interrompida, sem rótulo; o texto do indicador explica a mudança
-        anual = len(anos) > 1 and sorted(b - a for a, b in zip(anos, anos[1:]))[(len(anos) - 2) // 2] == 1
+        anual = _anual(anos)
         losangos = []
         for ln in sorted(self.linhas, key=lambda ln: ln.get("grossa", False)):  # o território por cima
             larg = 1.8 if ln.get("grossa") else 1
             serie = sorted((int(a), v) for a, v in zip(ln["anos"], ln["vals"]) if not fmt.isna(v))
-            trechos, pontilhados = [], []
-            for a, v in serie:
-                if trechos:
-                    a0, v0 = trechos[-1][-1]
-                    lacuna = anual and a - a0 > 1
-                    if lacuna:
-                        pontilhados.append((a0, v0, a, v))
-                    if lacuna or (q is not None and a0 < q <= a):
-                        trechos.append([(a, v)])
-                    else:
-                        trechos[-1].append((a, v))
-                else:
-                    trechos.append([(a, v)])
-            c.setStrokeColor(C(_clarear(ln["cor"], .45)))
-            c.setLineWidth(max(larg - .4, .9))
-            c.setLineCap(1)  # pontas redondas: o tracejado curtíssimo vira pontos
-            c.setDash([.1, 2.2])
-            for a0, v0, a1, v1 in pontilhados:
-                c.line(px(a0), py(v0), px(a1), py(v1))
-            c.setLineCap(0)
-            c.setStrokeColor(C(ln["cor"]))
-            c.setFillColor(C(ln["cor"]))
-            c.setLineWidth(larg)
-            c.setDash(*([2.2, 1.6] if ln.get("tracejada") else []))
-            for tr in trechos:
-                if len(tr) > 1:
-                    pth = c.beginPath()
-                    pth.moveTo(px(tr[0][0]), py(tr[0][1]))
-                    for a, v in tr[1:]:
-                        pth.lineTo(px(a), py(v))
-                    c.drawPath(pth, stroke=1, fill=0)
-                else:
-                    c.circle(px(tr[0][0]), py(tr[0][1]), 1.3, stroke=0, fill=1)
-            c.setDash()
+            _desenha_serie(c, *_trechos(serie, anual, self.quebra), px, py, ln["cor"], larg, ln.get("tracejada", False))
             if serie and ln.get("grossa"):
                 c.circle(px(serie[-1][0]), py(serie[-1][1]), 2, stroke=0, fill=1)
             if ln.get("avulso"):
@@ -1330,10 +1341,16 @@ def _eixo(t: Territorio, eixo: str) -> list:
         out += _pontos_eixo(t, com + nulos)
     if com and "tabela" in t.op.secoes:
         cols = _colunas(t)
-        cab = [_p(_e(nome), "cab" if i == 0 else "cabr") for i, (nome, _) in enumerate(cols)]
+        # nome composto que não cabe na coluna (ex.: "Centro-Oeste"): quebra no hífen, não no meio da palavra
+        cab = [_p(_e(nome).replace("-", "-<br/>") if "-" in nome and pdfmetrics.stringWidth(nome, "Mont-B", 6.1) > w - 6
+                  else _e(nome), "cab" if i == 0 else "cabr") for i, (nome, w) in enumerate(cols)]
         linhas = [cab]
         for ln in com:
             ik = REG[ln.k]
+            # minigráfico: a série da ficha, sem o ano de outra fonte (ex.: Censo 2022) e com o corte na mudança de método
+            outra_fonte = ik.year_source[0] if ik.year_source else None
+            mini = [(int(a), float(v)) for a, v in zip(ln.serie.ano, ln.serie.valor) if a != outra_fonte]
+            q = data.QUEBRAS.get(ln.k)
             valor = _e(_fv(ik, ln.valor)) + ('<br/><font size="5.6" color="%s">estado inteiro</font>' % theme.MUTED
                                             if ln.estado_inteiro else "")
             pos = t.pos(ln)
@@ -1342,7 +1359,7 @@ def _eixo(t: Territorio, eixo: str) -> list:
             linha += [_p(_e(_fv(ik, ln.refs.get(tt, float("nan")))), "celr") for _, tt in t.refs_vis]
             linha += [_p(_e(_pos(ik, pos)) if pos else "—", "celr"), _p(_fmt_comp(ik, ln), "celr"),
                       _p(_fmt_var(ik, ln), "celr"),
-                      Minigrafico(ln.serie.ano, ln.serie.valor, cols[-1][1] - 6) if len(ln.serie) > 1
+                      Minigrafico(mini, cols[-1][1] - 6, quebra=q[0] if q else None) if len(mini) > 1
                       else _p("—", "celc")]
             linhas.append(linha)
         tab = Table(linhas, colWidths=[w for _, w in cols], repeatRows=1)
@@ -1627,7 +1644,8 @@ def _ficha(t: Territorio, ln) -> Flowable:
         txt = _leitura(t, ln, ik, valores)
         if txt:
             corpo.append(_p(txt, "ft"))
-    graficos, largs, legenda = [], [], [(nome, cor, grossa, trac) for nome, _, cor, grossa, trac in quem]
+    graficos, largs, extra = [], [], []
+    visiveis = set()  # séries com dado em algum dos gráficos: só elas entram na legenda
     serie_ok = s[s.tid == principal].valor.notna().sum() > 1
     if "evolucao" in sec and serie_ok:
         linhas = []
@@ -1637,19 +1655,22 @@ def _ficha(t: Territorio, ln) -> Flowable:
             st_ = s[(s.tid == tid) & s.valor.notna()]
             sx, av = st_[st_.ano != fora], st_[st_.ano == fora]
             if not sx.empty:
+                visiveis.add(nome)
                 linhas.append({"anos": list(sx.ano), "vals": list(sx.valor), "cor": cor, "grossa": grossa,
                                "tracejada": trac, "avulso": (int(fora), float(av.valor.iloc[0])) if len(av) else None})
         if any(ln["avulso"] for ln in linhas):
-            legenda.append((f"{ik.year_source[1]} (outra fonte)", linhas[0]["cor"], False, False, "losango"))
+            extra.append((f"{ik.year_source[1]} (outra fonte)", linhas[0]["cor"], False, False, "losango"))
         q = data.QUEBRAS.get(ln.k)
         graficos.append([_p("Evolução", "fg"), GraficoEvolucao(linhas, ik, LARG * .56, 86, q[0] if q else None)])
         largs.append(LARG * .56 + 4)
     if "comparacao" in sec and len(quem) > 1:
         itens = [(nome, no_ano.get(tid, float("nan")), cor, grossa) for nome, tid, cor, grossa, _ in quem]
+        visiveis |= {nome for nome, v, *_ in itens if not fmt.isna(v)}
         w = LARG - 24 - sum(largs) - (8 if largs else 0)
         graficos.append([_p(f"Comparação em {_e(ik.ano(ln.ano))}", "fg"),
                          GraficoBarras(itens, ik, w, max(40, min(86, 12 * len(itens) + 6)))])
         largs.append(w)
+    legenda = [(nome, cor, grossa, trac) for nome, _, cor, grossa, trac in quem if nome in visiveis] + extra
     if graficos:
         g = Table([graficos], colWidths=largs)
         g.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
@@ -1808,8 +1829,11 @@ def gerar(D: dict, op: Opcoes) -> bytes:
         hist += resumo
         for i, eixo in enumerate(e for e in t.eixos if any(ln.tem_dado for ln in t.do_eixo(e))):
             # o 1º eixo só pula de página se faltar espaço: quando o "Como ler" do resumo não cabe na página dele, o
-            # eixo começa logo abaixo, sem deixar uma página quase vazia
-            hist += ([CondPageBreak(H * .45) if i == 0 else PageBreak()] if resumo or i else []) + _eixo(t, eixo)
+            # eixo começa logo abaixo, sem deixar uma página quase vazia. Os demais começam em página nova, menos
+            # quando a página atual só tem a sobra de poucas linhas das notas do eixo anterior (até 80 pt usados): aí
+            # começam logo abaixo dela, em vez de deixar essa sobra sozinha numa página
+            quebra = CondPageBreak(H * .45) if i == 0 else CondPageBreak(H - TOPO - RODAPE - 80)
+            hist += ([quebra] if resumo or i else []) + _eixo(t, eixo)
             if t.plvl == "Estado" and "mapas" in op.secoes:  # como o tema se distribui entre os municípios
                 hist += _mapas_eixo(t, eixo)
         hist += _fechamento(t)  # fecha o corpo do relatório, antes do anexo das fontes
