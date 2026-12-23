@@ -112,11 +112,24 @@ def nota_al() -> str:
     return ("Amazônia Legal: considera só os municípios da região. "
             + "; ".join(f"{NOME_UF[u]} entra com {a} de {t} municípios" for u, (a, t) in PARCIAL.items()) + ".")
 BRASIL, AMZ = "Brasil:1", "Amazônia Legal:0"
-CFG = {"displayModeBar": False}
+# barra de ferramentas do Plotly só com o botão da câmera (aparece ao passar o mouse): baixa o gráfico em PNG, no
+# dobro da resolução da tela
+CFG = {"displaylogo": False, "modeBarButtons": [["toImage"]], "toImageButtonOptions": {"format": "png", "scale": 2}}
+
+
+def nome_imagem(titulo: str, key: str | None) -> str:
+    """Nome do arquivo da imagem: "PRDA - <título do gráfico>", sem tags e sem caracteres que os sistemas recusam."""
+    t = re.sub(r"<[^>]+>", "", html.unescape(titulo or ""))
+    t = re.sub(r'[\\/:*?"<>|]+', " -", t)
+    t = re.sub(r"\s+", " ", t).strip(" -.")[:90].rstrip(" -.")
+    return f"PRDA - {t}" if t else f"PRDA - grafico {key or ''}".rstrip()
 
 
 def plot(fig: go.Figure, key: str | None = None):
-    st.plotly_chart(fig, width="stretch", config=CFG, key=key)
+    # o título é o do theme.title logo acima; é consumido aqui para não nomear um gráfico seguinte que não tenha título
+    nome = nome_imagem(st.session_state.pop("_titulo_grafico", ""), key)
+    cfg = {**CFG, "toImageButtonOptions": {**CFG["toImageButtonOptions"], "filename": nome}}
+    st.plotly_chart(fig, width="stretch", config=cfg, key=key)
 
 
 # Widgets com chave "w_*" guardam o valor no session_state: só a aba aberta é desenhada, e sem isso

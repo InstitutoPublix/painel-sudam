@@ -477,6 +477,8 @@ def como_ler(explica: str, leitura: str = ""):
 
 
 def title(text: str, sub: str = "", fixo: bool = False):
-    """Título e subtítulo de um gráfico; fixo=True marca os que não mudam com os filtros de território."""
+    """Título e subtítulo de um gráfico; fixo=True marca os que não mudam com os filtros de território. O título fica
+    guardado para dar nome à imagem que o botão da câmera do gráfico seguinte baixa (main.plot)."""
+    st.session_state["_titulo_grafico"] = text
     tag = '<span class="tag">não muda com os filtros de território</span>' if fixo else ""
     st.markdown(f'<div class="panel-title">{text}{tag}</div><div class="panel-sub">{sub}</div>', unsafe_allow_html=True)
